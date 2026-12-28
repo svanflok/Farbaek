@@ -21,6 +21,11 @@ const { world, calls } = vi.hoisted(() => ({
     agent: null as unknown,
     // What it answers for making or stopping a link; null: it goes through.
     link: null as unknown,
+    // Whether the database can start a task when something happens (v112).
+    events: true,
+    // The project a task waits on, as the person reads it: null when it isn't theirs to read, or is gone.
+    project: null as Record<string, unknown> | null,
+    projectFault: false,
   },
   calls: [] as { kind: string; input: Record<string, unknown> }[],
 }));
@@ -43,12 +48,32 @@ vi.mock("@/server/supabase/admin", () => ({
     },
   }),
 }));
-vi.mock("@/server/supabase/server", () => ({ createSupabaseServerClient: async () => ({}) }));
+// The person's own client: the one read these actions make with it is the project a task waits on.
+vi.mock("@/server/supabase/server", () => ({
+  createSupabaseServerClient: async () => ({
+    from: (table: string) => ({
+      select: (columns: string) => {
+        const filters: unknown[][] = [];
+        calls.push({ kind: "read-as-person", input: { table, columns, filters } });
+        const chain: Record<string, unknown> = {};
+        for (const method of ["eq", "is"]) {
+          chain[method] = (...args: unknown[]) => {
+            filters.push([method, ...args]);
+            return chain;
+          };
+        }
+        chain.maybeSingle = async () => (world.projectFault ? { data: null, error: { code: "57014" } } : { data: world.project, error: null });
+        return chain;
+      },
+    }),
+  }),
+}));
 vi.mock("@/server/workspace/supabase-writer", () => ({ createSupabaseWriteDeps: () => ({}) }));
 vi.mock("@/server/workspace/ai-usage", () => ({
   resolvePlan: async () => (world.plan ? { ok: true, value: { plan: { planId: world.plan } } } : { ok: false, code: "INTERNAL", message: "no" }),
 }));
 vi.mock("@/server/automation/store", () => ({
+  eventsReady: async () => world.events,
   listTasks: async () => world.tasks,
   readTask: async () => world.task,
   saveTask: async (_admin: unknown, _w: unknown, input: Record<string, unknown>) => {
@@ -117,7 +142,7 @@ const fresh = (more: Record<string, unknown> = {}) => ({ taskId: null, baseVersi
 const saved = () => calls.filter((c) => c.kind === "save");
 
 beforeEach(() => {
-  Object.assign(world, { mode: "live", role: "owner", writes: true, plan: "plus", rate: true, task: null, save: null, state: null, now: null, tasks: [], agent: null, link: null });
+  Object.assign(world, { mode: "live", role: "owner", writes: true, plan: "plus", rate: true, task: null, save: null, state: null, now: null, tasks: [], agent: null, link: null, events: true, project: null, projectFault: false });
   calls.length = 0;
 });
 
@@ -271,6 +296,118 @@ describe("pause, resume, run now and remove", () => {
     world.task = { id: TASK, agentId: null, runsFinished: 0 };
     expect((await removeScheduledTaskAction({ status: "idle" }, form)).status).toBe("done");
     expect(calls.find((c) => c.kind === "archive")!.input).toEqual({ taskId: TASK });
+  });
+});
+
+describe("a task that waits for something to happen (stage 358)", () => {
+  const PROJECT = "abcdefab-cdef-4abc-8def-abcdefabcdef";
+  const ASKED = "When a build finishes, write a short update for my customers.";
+  const waits = (more: Record<string, unknown> = {}) => ({ repeat: { kind: "event", on: "build_finished", projectId: null, gap: 15, ...more }, timeZone: "Asia/Colombo", end: { kind: "never" } });
+  const asked = (schedule: unknown) => fresh({ instruction: ASKED, schedule });
+  const projectReads = () => calls.filter((c) => c.kind === "read-as-person");
+
+  it("is saved waiting, with no time at all, whatever the browser sent", async () => {
+    const r = await saveScheduledTaskAction({ ...asked(waits()), nextRunAt: "2001-01-01T00:00:00Z", maxActive: 999 } as never);
+    expect(r).toEqual({ status: "done", message: "Saved. When a build finishes in any project, at most once every 15 minutes." });
+    const input = saved()[0]!.input;
+    expect(input.nextRunAt).toBe("waits");
+    expect(input.schedule).toEqual(waits());
+    expect(input.maxActive).toBe(10);
+    // Any project: there is none to check.
+    expect(projectReads()).toHaveLength(0);
+  });
+
+  it("is refused where the database can't start one yet, and a task that keeps a time is saved as ever", async () => {
+    world.events = false;
+    expect(await saveScheduledTaskAction(asked(waits()) as never)).toEqual({ status: "error", message: "Starting a task when something happens isn't switched on for this server yet. Choose a time for now." });
+    expect(saved()).toHaveLength(0);
+    expect((await saveScheduledTaskAction(fresh() as never)).status).toBe("done");
+    expect(saved()).toHaveLength(1);
+  });
+
+  it("waits on one project only when the person can read it in this workspace, and says its name", async () => {
+    world.project = { id: PROJECT, name: "Shop" };
+    const r = await saveScheduledTaskAction(asked(waits({ projectId: PROJECT.toUpperCase() })) as never);
+    expect(r).toEqual({ status: "done", message: "Saved. When a build finishes in Shop, at most once every 15 minutes." });
+    // Kept the way the database writes an id, so the two are the same text when they are compared.
+    expect((saved()[0]!.input.schedule as { repeat: { projectId: string } }).repeat.projectId).toBe(PROJECT);
+    expect(projectReads()).toHaveLength(1);
+    expect(projectReads()[0]!.input).toMatchObject({ table: "projects", columns: "id, name" });
+    expect(projectReads()[0]!.input.filters).toEqual(expect.arrayContaining([["eq", "org_id", "org-1"], ["eq", "id", PROJECT], ["is", "archived_at", null]]));
+  });
+
+  it("refuses a project that isn't theirs to read or is archived, and one that couldn't be checked, and saves nothing", async () => {
+    world.project = null;
+    expect(await saveScheduledTaskAction(asked(waits({ projectId: PROJECT })) as never)).toEqual({ status: "error", message: "That project isn't in this workspace any more. Choose another, or any project." });
+    world.projectFault = true;
+    expect(await saveScheduledTaskAction(asked(waits({ projectId: PROJECT })) as never)).toEqual({ status: "error", message: "The project couldn't be checked just now. Nothing was saved. Try again." });
+    expect(saved()).toHaveLength(0);
+  });
+
+  it("is held to the plan by its wait: once a day at most on a plan that runs a task once a day", async () => {
+    world.plan = "free";
+    const r = await saveScheduledTaskAction(asked(waits()) as never);
+    expect(r).toEqual({ status: "error", message: "Your plan starts a task once a day at most. Choose once a day, or a larger plan for a shorter wait." });
+    expect(saved()).toHaveLength(0);
+    expect(await saveScheduledTaskAction(asked(waits({ gap: 1440 })) as never)).toEqual({ status: "done", message: "Saved. When a build finishes in any project, at most once a day." });
+    expect(saved()[0]!.input.maxActive).toBe(1);
+  });
+
+  it("refuses an end, a wait that isn't offered, a thing that can't happen and a project that isn't an id", async () => {
+    for (const schedule of [{ ...waits(), end: { kind: "after", runs: 3 } }, waits({ gap: 1 }), waits({ gap: 0 }), waits({ on: "file_changed" }), waits({ projectId: "Shop" })]) {
+      expect(await saveScheduledTaskAction(asked(schedule) as never), JSON.stringify(schedule)).toMatchObject({ status: "error" });
+    }
+    expect(saved()).toHaveLength(0);
+    expect(projectReads()).toHaveLength(0);
+  });
+
+  it("saves nothing for a viewer, in the demo, with changes off or when the plan can't be read", async () => {
+    world.role = "viewer";
+    expect(await saveScheduledTaskAction(asked(waits()) as never)).toMatchObject({ status: "error" });
+    Object.assign(world, { role: "owner", mode: "demo" });
+    expect(await saveScheduledTaskAction(asked(waits()) as never)).toMatchObject({ status: "error", message: expect.stringContaining("read-only") });
+    Object.assign(world, { mode: "live", writes: false });
+    expect(await saveScheduledTaskAction(asked(waits()) as never)).toMatchObject({ status: "error" });
+    Object.assign(world, { writes: true, plan: null });
+    expect(await saveScheduledTaskAction(asked(waits()) as never)).toMatchObject({ status: "error" });
+    expect(saved()).toHaveLength(0);
+  });
+
+  it("is paused with no next time, and resumed to waiting again, said as that", async () => {
+    world.task = { id: TASK, runsFinished: 3, schedule: waits(), state: "active" };
+    expect(await setScheduledTaskStateAction(TASK, "paused")).toEqual({ status: "done", message: "Paused. It won't run until you resume it." });
+    expect(calls.find((c) => c.kind === "state")!.input).toMatchObject({ state: "paused", next: null });
+    calls.length = 0;
+    world.task = { id: TASK, runsFinished: 3, schedule: waits(), state: "paused" };
+    expect(await setScheduledTaskStateAction(TASK, "active")).toEqual({ status: "done", message: "Resumed. It waits again from now." });
+    expect(calls.find((c) => c.kind === "state")!.input).toMatchObject({ state: "active", next: "waits", maxActive: 10 });
+    // A task that keeps a time is said as it was.
+    calls.length = 0;
+    world.task = { id: TASK, runsFinished: 0, schedule: daily, state: "paused" };
+    expect(await setScheduledTaskStateAction(TASK, "active")).toEqual({ status: "done", message: "Resumed." });
+  });
+
+  it("isn't resumed on a plan that no longer allows its wait", async () => {
+    Object.assign(world, { plan: "free", task: { id: TASK, runsFinished: 0, schedule: waits({ gap: 60 }), state: "paused" } });
+    expect(await setScheduledTaskStateAction(TASK, "active")).toMatchObject({ status: "error", message: expect.stringContaining("once a day at most") });
+    expect(calls.filter((c) => c.kind === "state")).toHaveLength(0);
+  });
+
+  it("is never an agent's schedule: an agent keeps times", async () => {
+    const r = await saveAgentAction({ agentId: null, baseVersion: null, name: "Scout", goal: "Tell me what each build changed.", runsLimit: 35, useMemory: true, schedule: waits(), options } as never);
+    expect(r).toEqual({ status: "error", message: "An agent works at times you set. Choose when it should work." });
+    expect(calls.filter((c) => c.kind === "agent-save")).toHaveLength(0);
+  });
+
+  it("goes through the same checks when it is asked for from Chat, and is said with the project's name where it is already scheduled", async () => {
+    world.events = false;
+    expect(await scheduleFromChatAction({ instruction: ASKED, schedule: waits() })).toMatchObject({ status: "error", message: expect.stringContaining("isn't switched on for this server yet") });
+    expect(saved()).toHaveLength(0);
+    world.events = true;
+    expect(await scheduleFromChatAction({ instruction: ASKED, schedule: waits() })).toEqual({ status: "done", message: "Scheduled. When a build finishes in any project, at most once every 15 minutes. Its answers will be in Chat, under its own name." });
+    expect(saved()[0]!.input.nextRunAt).toBe("waits");
+    world.tasks = [{ id: TASK, instruction: ASKED, schedule: waits({ projectId: PROJECT }), projectName: "Shop", state: "active", conversationId: null }];
+    expect(await scheduleOfferStateAction(ASKED, CHAT)).toEqual({ status: "scheduled", sentence: "When a build finishes in Shop, at most once every 15 minutes.", paused: false });
   });
 });
 

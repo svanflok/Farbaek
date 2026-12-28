@@ -63,7 +63,7 @@ It's still one long-lived Node server with one replica, because agent runs live 
    ```
    Then point `github.com` at that key in `~/.ssh/config` and clone the repo:
    ```bash
-   git clone git@github.com:swhettiarachchi/Farbaek.git /opt/farbaek/app
+   git clone git@github.com:svanflok/Farbaek.git /opt/farbaek/app
    ```
 4. **Install:** `sudo bash /opt/farbaek/app/scripts/vps/install.sh`. It creates `production.env` from the template.
 5. **The owner fills in the secret values** with `nano /opt/farbaek/env/production.env`, in their own SSH session. Nobody else reads the file.

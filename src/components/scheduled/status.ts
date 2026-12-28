@@ -12,11 +12,14 @@ export const RUN_STATUS: Record<"running" | "retrying" | "done" | "failed" | "sk
   skipped: { status: "off", label: "Skipped" },
 };
 
-export function stateBadge(state: "active" | "paused" | "ended", running: boolean): { status: Status; label: string } {
+/** What an active task that waits for something to happen is called (stage 358): it has no time to be scheduled at. */
+export const WAITING_LABEL = "Waiting";
+
+export function stateBadge(state: "active" | "paused" | "ended", running: boolean, waits = false): { status: Status; label: string } {
   if (state === "paused") return { status: "paused", label: "Paused" };
   if (state === "ended") return { status: "off", label: "Ended" };
   if (running) return { status: "working", label: "Running now" };
-  return { status: "pending", label: "Scheduled" };
+  return { status: "pending", label: waits ? WAITING_LABEL : "Scheduled" };
 }
 
 /** A task Farbaek paused itself: a real warning, since it has stopped running until the person looks. */

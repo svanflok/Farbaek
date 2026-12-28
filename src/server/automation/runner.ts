@@ -1,9 +1,10 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { agentRunNote, limitProblem, noteFromAnswer } from "@/core/automation/agents";
+import { eventDataLead, eventDataPart, type EventFacts, type EventNames } from "@/core/automation/events";
 import { linkDataLead, linkDataPart } from "@/core/automation/links";
-import { nextRun, scheduleSchema } from "@/core/automation/schedule";
-import { DEFAULT_OPTIONS, RUN_NOTE, UNREADABLE_SCHEDULE, WORKSPACE_PAUSED, outcomeOfRefusal, planProblem, settle, taskOptionsSchema, tooLate, type RunOutcome, type ScheduledLimit, type Settled } from "@/core/automation/tasks";
+import { nextTime, scheduleSchema } from "@/core/automation/schedule";
+import { DEFAULT_OPTIONS, RUN_NOTE, UNREADABLE_SCHEDULE, WAITING_LINK_NOTE, WAITING_PAUSED_MESSAGE, WAITING_RUN_NOTE, WORKSPACE_PAUSED, eventRunNote, outcomeOfRefusal, planProblem, settle, taskOptionsSchema, tooLate, type RunOutcome, type ScheduledLimit, type Settled } from "@/core/automation/tasks";
 import type { ScheduledNotice } from "@/server/email/notify";
 import type { HeadlessResult, HeadlessTurn } from "./headless-chat";
 import type { ClaimedRun, ScheduledStore } from "./store";
@@ -13,6 +14,9 @@ import type { ClaimedRun, ScheduledStore } from "./store";
  * database), runs each as one Chat turn for its owner, and records how it went: done, tried again later, skipped or failed, and when
  * the task runs next. Nothing is held in the server's memory between ticks, so a restart loses no task: its lease runs out and it is
  * claimed again as another try at the same due time.
+ *
+ * A task that waits for something to happen (stage 358, ADR 0360) is run here like any other: the database queued its run when
+ * the thing happened, and the run is told what did, by name, as data beside Farbaek's own note.
  */
 
 /** A turn is given this long. Under the lease (15 minutes), so a run that is cut short still records why itself. */
@@ -107,7 +111,7 @@ export async function runClaimed(deps: RunnerDeps, run: ClaimedRun): Promise<key
     const problem = planProblem(schedule.data, limit, place ?? 1);
     if (problem) {
       // Paused, with its place in the schedule kept for when it is resumed.
-      const next = nextRun(schedule.data, deps.now(), run.manual ? run.runsFinished : run.runsFinished + 1);
+      const next = nextTime(schedule.data, deps.now(), run.manual ? run.runsFinished : run.runsFinished + 1);
       return record({ status: "skipped", detail: problem, retryAt: null, nextRunAt: next, pauseReason: problem, failuresInRow: run.failuresInRow }, run.conversationId, null);
     }
   }
@@ -120,10 +124,13 @@ export async function runClaimed(deps: RunnerDeps, run: ClaimedRun): Promise<key
   // What the caller of the task's link sent for this run (stage 277). Asked for every run that is still in time: the database
   // knows which run a call queued (a try the schedule began can be one), and drops what was left for a run that never came.
   let sent: string | null = null;
+  // What happened to start this run (stage 358), for a task that waits: asked for the same way, and given to that run alone.
+  let facts: EventFacts | null = null;
   let unread = false;
   if (!tooLate(run.dueAt, deps.now())) {
     try {
       sent = await deps.store.runPayload(run.runId);
+      facts = await deps.store.runEvent(run.runId);
     } catch {
       unread = true;
     }
@@ -145,23 +152,32 @@ export async function runClaimed(deps: RunnerDeps, run: ClaimedRun): Promise<key
     outcome = { kind: "skipped", detail: limitProblem(agent)!, blameless: true };
     quiet = agent.toldLimit;
   } else if (unread) {
-    // Started from the task's link, perhaps, with something for the run to work on: made without it, the answer would be about
-    // nothing. Better tried again in a few minutes.
+    // Started from the task's link, perhaps, or by something that happened, with something for the run to work on: made without
+    // it, the answer would be about nothing. Better tried again in a few minutes.
     outcome = { kind: "retry", detail: "The run couldn't be prepared." };
   } else {
     const opts = options.success ? options.data : DEFAULT_OPTIONS;
     // What the run is told beside its instruction: what kind of run it is and, when another app sent it something, how that
     // text is marked. The text itself goes apart from the note, between two lines carrying a mark made for this run alone.
-    const mark = sent ? (deps.mark ?? newMark)() : null;
-    const told = [agent ? agentRunNote(agent) : RUN_NOTE, mark ? linkDataLead(mark) : null].filter(Boolean).join("\n\n");
+    const mark = sent || facts ? (deps.mark ?? newMark)() : null;
+    // The names of what happened, read now: what is gone or can't be read is left out, never guessed.
+    const names = facts ? await deps.store.eventNames(run.orgId, facts).catch((): EventNames => ({ project: null, task: null, site: null })) : null;
+    // A task that waits says so to its run: what happened, that another app sent it something, or that nothing did (its owner
+    // pressed Run now).
+    const waits = schedule.data.repeat.kind === "event";
+    const kind = agent ? agentRunNote(agent) : facts ? eventRunNote(facts.on) : waits ? (sent ? WAITING_LINK_NOTE : WAITING_RUN_NOTE) : RUN_NOTE;
+    const told = [kind, sent && mark ? linkDataLead(mark) : null, facts && mark ? eventDataLead(facts.on, mark) : null].filter(Boolean).join("\n\n");
+    const data = mark ? [sent ? linkDataPart(sent, mark) : null, facts && names ? eventDataPart(facts, names, mark, schedule.data.timeZone) : null].filter(Boolean).join("\n\n") : "";
     try {
       const result = await deps.turn(
         // An agent whose notes were cleared since its chat began starts a new chat: the old one holds the answers that were cleared.
-        { orgId: run.orgId, userId: run.ownerId, conversationId: agent?.newChat ? null : run.conversationId, title: run.title, text: run.instruction, web: opts.web, effort: opts.effort, note: told, ...(agent ? { memory: agent.useMemory } : {}), ...(sent && mark ? { data: linkDataPart(sent, mark) } : {}) },
+        { orgId: run.orgId, userId: run.ownerId, conversationId: agent?.newChat ? null : run.conversationId, title: run.title, text: run.instruction, web: opts.web, effort: opts.effort, note: told, ...(agent ? { memory: agent.useMemory } : {}), ...(data ? { data } : {}) },
         AbortSignal.timeout(TURN_TIMEOUT_MS),
         run.taskId,
       );
       outcome = outcomeOf(result);
+      // It has no next time to run again at: its reason says what it does instead.
+      if (!result.ok && result.status === WORKSPACE_PAUSED && waits) outcome = { kind: "skipped", detail: WAITING_PAUSED_MESSAGE, blameless: true };
       // Whoever paused the workspace's agents knows, and the app says so on every page: nobody is told run by run.
       if (!result.ok && result.status === WORKSPACE_PAUSED) quiet = true;
       conversationId = result.conversationId ?? conversationId;

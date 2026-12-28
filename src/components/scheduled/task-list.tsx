@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { removeScheduledTaskAction, runScheduledTaskNowAction, setScheduledTaskStateAction, type ScheduledState } from "@/app/app/scheduled/actions";
+import { EVENT_HAPPENED } from "@/core/automation/events";
 import { describeSchedule } from "@/core/automation/schedule";
 import type { ScheduledLimit } from "@/core/automation/tasks";
 import type { PageLinks } from "@/server/automation/links";
@@ -23,9 +24,30 @@ const ANSWER_LINK = "tap inline-flex items-center gap-1 font-medium text-accent 
 
 /**
  * One scheduled task (stage 271, ADR 0278): what it does, when it runs next, how its last runs went, and the controls: run now,
- * pause or resume, change, remove. Every control works or says why it's off.
+ * pause or resume, change, remove. Every control works or says why it's off. A task that waits for something to happen (stage 358)
+ * says what it waits for in place of a next time.
  */
-function TaskCard({ task, runs, limit, links, disabledReason, stopReason, serverNow }: { task: ScheduledTask; runs: TaskRun[]; limit: ScheduledLimit; links: PageLinks; disabledReason: string | null; stopReason: string | null; serverNow: number }) {
+function TaskCard({
+  task,
+  runs,
+  limit,
+  links,
+  disabledReason,
+  stopReason,
+  serverNow,
+  events,
+  projects,
+}: {
+  task: ScheduledTask;
+  runs: TaskRun[];
+  limit: ScheduledLimit;
+  links: PageLinks;
+  disabledReason: string | null;
+  stopReason: string | null;
+  serverNow: number;
+  events: boolean;
+  projects: { id: string; name: string }[];
+}) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [result, setResult] = useState<ScheduledState>({ status: "idle" });
@@ -38,19 +60,22 @@ function TaskCard({ task, runs, limit, links, disabledReason, stopReason, server
     });
   // Running now: its newest run is under way, and the task is one that runs. An older row can't say so.
   const running = task.state === "active" && runs[0]?.status === "running";
-  const badge = stateBadge(task.state, running);
+  const badge = stateBadge(task.state, running, task.schedule?.repeat.kind === "event");
   const off = disabledReason ?? (pending ? "Working on it." : null);
   const nowReason = off ?? (task.state === "paused" ? "Resume it first." : task.state === "ended" ? "Its schedule has ended: change its schedule first." : running ? "It's running now." : null);
   // The answers are in the task's own conversation; a run whose conversation has since been replaced or deleted has no link.
   const answer = (conversationId: string | null) => (conversationId && conversationId === task.conversationId ? `/app/chat/${conversationId}` : null);
   const byFarbaek = task.stateReason?.startsWith(BY_FARBAEK) ?? false;
+  const waits = task.schedule?.repeat.kind === "event";
+  // The project it waits on was removed or archived: nothing can start it, and the card says so.
+  const projectGone = waits && task.projectName === null;
 
   return (
     <li className="rounded-md border border-line bg-surface p-4 shadow-e1 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h3 className="text-title-4 font-medium text-ink">{task.title}</h3>
-          <p className="mt-0.5 text-sm text-ink-2">{task.schedule ? describeSchedule(task.schedule) : "Its schedule couldn't be read. Change it and save it again."}</p>
+          <p className="mt-0.5 text-sm text-ink-2">{task.schedule ? describeSchedule(task.schedule, task.projectName) : "Its schedule couldn't be read. Change it and save it again."}</p>
         </div>
         <StatusBadge status={badge.status} label={badge.label} />
       </div>
@@ -61,8 +86,20 @@ function TaskCard({ task, runs, limit, links, disabledReason, stopReason, server
           {task.stateReason}
         </p>
       ) : null}
+      {projectGone ? (
+        <p className="mt-3 flex items-start gap-2 text-sm text-ink">
+          <WarningCircleIcon size={16} weight="fill" aria-hidden className="mt-0.5 shrink-0 text-caution" />
+          The project it waits on was removed or archived, so nothing will start it. Choose another under Change.
+        </p>
+      ) : null}
       <p className="mt-3 text-sm text-ink-3">
-        {task.state === "active" && task.nextRunAt ? (
+        {task.state === "active" && waits ? (
+          task.nextRunAt ? (
+            "A run is about to start."
+          ) : (
+            "Waiting for that to happen."
+          )
+        ) : task.state === "active" && task.nextRunAt ? (
           <>
             Next run <LocalTime iso={task.nextRunAt} />.
           </>
@@ -70,8 +107,9 @@ function TaskCard({ task, runs, limit, links, disabledReason, stopReason, server
           "It won't run until you resume it."
         ) : (
           "No run is planned."
-        )}{" "}
-        {task.runsFinished === 0 ? "No scheduled run yet." : `${task.runsFinished} scheduled ${task.runsFinished === 1 ? "run" : "runs"} so far.`}
+        )}
+        {/* A task that waits has no runs of a schedule's own to count: its runs are listed below. */}
+        {waits ? null : task.runsFinished === 0 ? " No scheduled run yet." : ` ${task.runsFinished} scheduled ${task.runsFinished === 1 ? "run" : "runs"} so far.`}
       </p>
 
       {runs.length > 0 ? (
@@ -83,7 +121,7 @@ function TaskCard({ task, runs, limit, links, disabledReason, stopReason, server
                 <StatusBadge status={RUN_STATUS[r.status].status} label={RUN_STATUS[r.status].label} />
                 <span className="text-ink-2">
                   <LocalTime iso={r.dueAt} />
-                  {r.fromLink ? ", started from its link" : r.manual ? ", started by you" : ""}
+                  {r.fromEvent ? `, started when ${EVENT_HAPPENED[r.fromEvent]}` : r.fromLink ? ", started from its link" : r.manual ? ", started by you" : ""}
                 </span>
                 {href ? (
                   <Link href={href} className={ANSWER_LINK}>
@@ -174,6 +212,8 @@ function TaskCard({ task, runs, limit, links, disabledReason, stopReason, server
             limit={limit}
             disabledReason={disabledReason}
             serverNow={serverNow}
+            events={events}
+            projects={projects}
             onDone={() => setEditing(false)}
           />
         </div>
@@ -182,14 +222,35 @@ function TaskCard({ task, runs, limit, links, disabledReason, stopReason, server
   );
 }
 
-export function TaskList({ tasks, runs, limit, links, disabledReason, stopReason, serverNow }: { tasks: ScheduledTask[]; runs: TaskRun[]; limit: ScheduledLimit; links: PageLinks; disabledReason: string | null; stopReason: string | null; serverNow: number }) {
+export function TaskList({
+  tasks,
+  runs,
+  limit,
+  links,
+  disabledReason,
+  stopReason,
+  serverNow,
+  events = false,
+  projects = [],
+}: {
+  tasks: ScheduledTask[];
+  runs: TaskRun[];
+  limit: ScheduledLimit;
+  links: PageLinks;
+  disabledReason: string | null;
+  stopReason: string | null;
+  serverNow: number;
+  /** Whether a task may wait for something to happen here (stage 358), and the projects one may wait on. */
+  events?: boolean;
+  projects?: { id: string; name: string }[];
+}) {
   // Newest first, as read; each task's own, in that order.
   const byTask = new Map<string, TaskRun[]>();
   for (const r of runs) byTask.set(r.taskId, [...(byTask.get(r.taskId) ?? []), r]);
   return (
     <ul className="grid gap-4">
       {tasks.map((t) => (
-        <TaskCard key={t.id} task={t} runs={byTask.get(t.id) ?? []} limit={limit} links={links} disabledReason={disabledReason} stopReason={stopReason} serverNow={serverNow} />
+        <TaskCard key={t.id} task={t} runs={byTask.get(t.id) ?? []} limit={limit} links={links} disabledReason={disabledReason} stopReason={stopReason} serverNow={serverNow} events={events} projects={projects} />
       ))}
     </ul>
   );

@@ -6,6 +6,9 @@
  * checks the person again. When a task runs next is worked out here, on the server, from the schedule saved: the browser never says
  * when. An agent is paused, resumed and started by hand through its task, with the task's own actions. A task's or an agent's link
  * (stage 277, ADR 0284) is made and stopped here too.
+ *
+ * A task may wait for something to happen in place of a time (stage 358, ADR 0360). It is saved only when the database can start
+ * one (v112), and only for a project the person can read; an agent keeps times.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
@@ -14,11 +17,11 @@ import { z } from "zod";
 import { AGENT_LIMITS, agentInputSchema } from "@/core/automation/agents";
 import { sameInstruction } from "@/core/automation/offer";
 import { linkWaitSeconds } from "@/core/automation/links";
-import { describeSchedule, nextRun } from "@/core/automation/schedule";
+import { describeSchedule, nextRun, nextTime, type Schedule, type Waits } from "@/core/automation/schedule";
 import { DEFAULT_OPTIONS, SCHEDULED_LIMITS, scheduleProblem, taskInputSchema, titleFor, type ScheduledLimit } from "@/core/automation/tasks";
 import { archiveAgent, clearAgentNotes, saveAgent } from "@/server/automation/agents";
 import { createLink, revokeLink } from "@/server/automation/links";
-import { archiveTask, listTasks, readTask, runTaskNow, saveTask, setTaskState, type Person, type StoreResult } from "@/server/automation/store";
+import { archiveTask, eventsReady, listTasks, readTask, runTaskNow, saveTask, setTaskState, type Person, type StoreResult } from "@/server/automation/store";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 import { resolvePlan } from "@/server/workspace/ai-usage";
@@ -95,6 +98,23 @@ const saveInput = z.object({
   options: z.unknown(),
 });
 
+/**
+ * A schedule that waits for something to happen, made ready to save: refused where the database can't start one yet, and its
+ * project (when it names one) must be one the person can read in this workspace, written the way the database writes an id.
+ */
+async function waitingSchedule(w: Writer, schedule: Schedule): Promise<{ ok: true; schedule: Schedule; projectName: string | null } | { ok: false; message: string }> {
+  const { repeat } = schedule;
+  if (repeat.kind !== "event") return { ok: true, schedule, projectName: null };
+  if (!(await eventsReady(w.admin))) return { ok: false, message: "Starting a task when something happens isn't switched on for this server yet. Choose a time for now." };
+  if (repeat.projectId === null) return { ok: true, schedule, projectName: null };
+  const projectId = repeat.projectId.toLowerCase();
+  // Read as the person: a project of another workspace, or one that is archived, isn't one they can wait on.
+  const { data, error } = await w.user.from("projects").select("id, name").eq("org_id", w.orgId).eq("id", projectId).is("archived_at", null).maybeSingle();
+  if (error) return { ok: false, message: "The project couldn't be checked just now. Nothing was saved. Try again." };
+  if (!data) return { ok: false, message: "That project isn't in this workspace any more. Choose another, or any project." };
+  return { ok: true, schedule: { ...schedule, repeat: { ...repeat, projectId } }, projectName: typeof data.name === "string" ? data.name : null };
+}
+
 /** Saves a new task, or a change to one from the version on screen. */
 export async function saveScheduledTaskAction(input: z.input<typeof saveInput>): Promise<ScheduledState> {
   return (await save(input, true)).state;
@@ -126,19 +146,22 @@ async function save(input: z.input<typeof saveInput>, refresh: boolean): Promise
   if (existing?.agentId) return no("This is an agent's work. Change it on the Agents tab.");
   const problem = scheduleProblem(parsed.data.schedule, g.w.limit, now, existing?.runsFinished ?? 0);
   if (problem) return no(problem);
+  const ready = await waitingSchedule(g.w, parsed.data.schedule);
+  if (!ready.ok) return no(ready.message);
   const saved = await saveTask(g.w.admin, g.w, {
     taskId: raw.data.taskId,
     baseVersion: raw.data.baseVersion,
     title: parsed.data.title,
     instruction: parsed.data.instruction,
-    schedule: parsed.data.schedule,
+    schedule: ready.schedule,
     options: parsed.data.options,
-    nextRunAt: nextRun(parsed.data.schedule, now, existing?.runsFinished ?? 0),
+    // A time, or "waits" for a task that starts when something happens: never none for one that is still to run.
+    nextRunAt: nextTime(ready.schedule, now, existing?.runsFinished ?? 0),
     maxActive: g.w.limit.active,
   });
   if (!saved.ok) return { state: refused(saved, g.w.limit), sentence: null };
   if (refresh) revalidatePath("/app/scheduled");
-  const sentence = describeSchedule(parsed.data.schedule);
+  const sentence = describeSchedule(ready.schedule, ready.projectName);
   return { state: { status: "done", message: `Saved. ${sentence}` }, sentence };
 }
 
@@ -163,7 +186,7 @@ async function scheduledAlready(instruction: string, conversationId: string | nu
   // whether the task still runs or has ended.
   if (conversationId && tasks.some((t) => t.conversationId === conversationId)) return { status: "task's own chat" };
   const same = tasks.find((t) => t.state !== "ended" && sameInstruction(t.instruction, plain(instruction)));
-  return same ? { status: "same", sentence: same.schedule ? describeSchedule(same.schedule) : "", paused: same.state === "paused" } : { status: "none" };
+  return same ? { status: "same", sentence: same.schedule ? describeSchedule(same.schedule, same.projectName) : "", paused: same.state === "paused" } : { status: "none" };
 }
 
 /**
@@ -208,17 +231,17 @@ export async function setScheduledTaskStateAction(taskId: string, state: "active
   if (!(await withinRate(g.w, "state", 60))) return { status: "error", message: "That's a lot of changes in an hour. Wait a little, then carry on." };
   const task = await readTask(g.w.user, g.w.orgId, taskId);
   if (!task) return { status: "error", message: "That task isn't here any more. Reload the page." };
-  let next: Date | null = null;
+  let next: Date | Waits | null = null;
   if (state === "active") {
     if (!task.schedule) return { status: "error", message: "Its schedule couldn't be read. Open it, set its schedule again and save, then resume it." };
     const problem = scheduleProblem(task.schedule, g.w.limit, new Date(), task.runsFinished);
     if (problem) return { status: "error", message: problem };
-    next = nextRun(task.schedule, new Date(), task.runsFinished);
+    next = nextTime(task.schedule, new Date(), task.runsFinished);
   }
   const r = await setTaskState(g.w.admin, g.w, taskId, state, next, g.w.limit.active);
   if (!r.ok) return refused(r, g.w.limit);
   revalidatePath("/app/scheduled");
-  return { status: "done", message: state === "paused" ? "Paused. It won't run until you resume it." : "Resumed." };
+  return { status: "done", message: state === "paused" ? "Paused. It won't run until you resume it." : task.schedule?.repeat.kind === "event" ? "Resumed. It waits again from now." : "Resumed." };
 }
 
 /** Runs an active task once at the next tick, apart from its schedule; a try that was waiting to be made again is made now. */
@@ -295,6 +318,10 @@ export async function saveAgentAction(input: z.input<typeof agentSaveInput>): Pr
   }
   const work = taskInputSchema.safeParse({ title: who.data.name, instruction: who.data.goal, schedule: raw.data.schedule, options: raw.data.options });
   if (!work.success) return no("That schedule couldn't be read. Check its time and days, then save again.");
+  // An agent keeps times: its limit and its notes are counted run by run, at the pace its schedule sets.
+  const { repeat } = work.data.schedule;
+  if (repeat.kind === "event") return no("An agent works at times you set. Choose when it should work.");
+  const timed = { ...work.data.schedule, repeat };
   const g = await writer();
   if (!g.ok) return no(g.message);
   if (!(await withinRate(g.w, "agent", 40))) return no("That's a lot of changes in an hour. Wait a little, then carry on.");
@@ -316,9 +343,9 @@ export async function saveAgentAction(input: z.input<typeof agentSaveInput>): Pr
     goal: who.data.goal,
     runsLimit: who.data.runsLimit,
     useMemory: who.data.useMemory,
-    schedule: work.data.schedule,
+    schedule: timed,
     options: work.data.options,
-    nextRunAt: nextRun(work.data.schedule, now, runsFinished),
+    nextRunAt: nextRun(timed, now, runsFinished),
     maxActive: g.w.limit.active,
     maxAgents: g.w.agents,
   });

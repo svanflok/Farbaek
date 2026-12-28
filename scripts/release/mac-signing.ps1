@@ -101,7 +101,7 @@ $values = [ordered]@{
   "APPLE_API_KEY_ID"    = $keyId
   "APPLE_API_ISSUER"    = $issuer
 }
-Start-Process "https://github.com/swhettiarachchi/Farbaek/settings/secrets/actions/new"
+Start-Process "https://github.com/svanflok/Farbaek/settings/secrets/actions/new"
 Write-Host "GitHub's New secret page is open. For each of the five secrets, this copies its name, then its value: paste each into GitHub with Ctrl+V. Don't copy anything else meanwhile." -ForegroundColor Cyan
 $n = 0
 foreach ($name in $values.Keys) {

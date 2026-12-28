@@ -10,7 +10,7 @@
  * one-time run is offered only for a reminder. The lists in `eval/offer-cases.ts` measure it; a change may not lower their floors.
  */
 import { soundsLikeRoundup } from "@/core/web/intent";
-import { describeSchedule, nextRun, type Schedule } from "./schedule";
+import { describeSchedule, nextRun, type Schedule, type TimedSchedule } from "./schedule";
 import { scheduleFromWords, type FromWords } from "./words";
 
 export interface ScheduleOffer {
@@ -146,7 +146,7 @@ export function habitOffer(message: string, timeZone: string, now: Date): Schedu
   if (!soundsLikeRoundup(own)) return null;
   // News of a day the person named ("on 12 November", "yesterday", "last week") is asked for once, not every morning.
   if (NAMES_A_DAY.test(own)) return null;
-  const schedule: Schedule = { repeat: { kind: "daily", time: HABIT_TIME }, timeZone, end: { kind: "never" } };
+  const schedule: TimedSchedule = { repeat: { kind: "daily", time: HABIT_TIME }, timeZone, end: { kind: "never" } };
   if (nextRun(schedule, now) === null) return null;
   return { schedule, sentence: describeSchedule(schedule), timeAssumed: true, hourAssumed: false, habit: true };
 }

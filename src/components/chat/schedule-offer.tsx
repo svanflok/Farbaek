@@ -98,7 +98,7 @@ export function ScheduleOffer({ question, askedAt, conversationId, roundup = fal
   }
 
   const repeat = offer.schedule.repeat;
-  const note = offer.habit ? " Change it to pick another time or other days." : offer.timeAssumed ? " A usual time, since you gave none." : offer.hourAssumed && repeat.kind !== "hourly" ? ` Taking the hour as ${clock(repeat.time)}.` : "";
+  const note = offer.habit ? " Change it to pick another time or other days." : offer.timeAssumed ? " A usual time, since you gave none." : offer.hourAssumed && "time" in repeat ? ` Taking the hour as ${clock(repeat.time)}.` : "";
   // What the chip and its card are called: the person's own schedule, or Farbaek's suggestion for a roundup.
   const name = offer.habit ? "Get this every morning" : "Do this on a schedule";
   const schedule = () =>

@@ -5,8 +5,12 @@
  * A time is a wall-clock time where the person lives ("every day at 9:00"), so it follows their clocks when those change. A time the
  * clocks skip runs just after the gap; a time that comes twice runs the first time. A day of the month a short month lacks (the 31st)
  * runs on the month's last day.
+ *
+ * One kind of schedule has no times at all (stage 358, ADR 0360): its task waits, and something that happens in the workspace
+ * starts it. `nextTime` is what every caller asks; `nextRun` takes only a schedule that has times.
  */
 import { z } from "zod";
+import { EVENT_GAPS, EVENT_KINDS, eventSentence } from "./events";
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -40,8 +44,15 @@ export const repeatSchema = z.discriminatedUnion("kind", [
   /** Days of the week, 0 for Sunday to 6 for Saturday. */
   z.object({ kind: z.literal("weekly"), days: z.array(z.number().int().min(0).max(6)).min(1).max(7), time }),
   z.object({ kind: z.literal("monthly"), day: z.number().int().min(1).max(31), time }),
+  /**
+   * No time: the task waits, and starts when this happens in the workspace (in one project, or any when `projectId` is null), at
+   * most once every `gap` minutes.
+   */
+  z.object({ kind: z.literal("event"), on: z.enum(EVENT_KINDS), projectId: z.uuid().nullable(), gap: z.union([z.literal(EVENT_GAPS[0]), z.literal(EVENT_GAPS[1]), z.literal(EVENT_GAPS[2])]) }),
 ]);
 export type Repeat = z.infer<typeof repeatSchema>;
+/** A repeat that has times of its own. */
+export type TimedRepeat = Exclude<Repeat, { kind: "event" }>;
 
 export const endSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("never") }),
@@ -51,12 +62,24 @@ export const endSchema = z.discriminatedUnion("kind", [
 ]);
 export type ScheduleEnd = z.infer<typeof endSchema>;
 
-export const scheduleSchema = z.object({
-  repeat: repeatSchema,
-  timeZone: z.string().min(1).max(64).refine(isTimeZone, "An unknown time zone."),
-  end: endSchema,
-});
+export const scheduleSchema = z
+  .object({
+    repeat: repeatSchema,
+    timeZone: z.string().min(1).max(64).refine(isTimeZone, "An unknown time zone."),
+    end: endSchema,
+  })
+  // A task that waits has no runs of the schedule's own to count, and no last day: it is paused or removed by its owner.
+  .refine((s) => s.repeat.kind !== "event" || s.end.kind === "never", "A task that waits for something to happen has no end.");
 export type Schedule = z.infer<typeof scheduleSchema>;
+/** A schedule that has times of its own. */
+export type TimedSchedule = Omit<Schedule, "repeat"> & { repeat: TimedRepeat };
+
+/**
+ * What a task that waits has in place of a next time. The database keeps it as a time that never comes, so the task stays active
+ * and is never due by the clock.
+ */
+export const WAITS = "waits" as const;
+export type Waits = typeof WAITS;
 
 interface Wall {
   y: number;
@@ -109,7 +132,7 @@ const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate
 const dateKey = (y: number, m: number, d: number) => y * 10_000 + m * 100 + d;
 
 /** Whether a calendar day is one the repeat runs on. */
-function runsOn(repeat: Repeat, y: number, m: number, d: number): boolean {
+function runsOn(repeat: TimedRepeat, y: number, m: number, d: number): boolean {
   const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   if (repeat.kind === "daily") return true;
   if (repeat.kind === "weekdays") return dow >= 1 && dow <= 5;
@@ -122,8 +145,10 @@ function runsOn(repeat: Repeat, y: number, m: number, d: number): boolean {
  * When the schedule runs next, strictly after `after`; null when it has ended. `runsSoFar` counts the schedule's runs already
  * made, for one that ends after a number of them. A one-time schedule is over once its time has passed, however many runs were made
  * (a run started by hand before it leaves it standing; one that has run can be given a new time).
+ *
+ * Only for a schedule that has times. A caller holding any schedule asks `nextTime`, so one that waits is never read as ended.
  */
-export function nextRun(schedule: Schedule, after: Date, runsSoFar = 0): Date | null {
+export function nextRun(schedule: TimedSchedule, after: Date, runsSoFar = 0): Date | null {
   const { repeat, timeZone, end } = schedule;
   if (end.kind === "after" && runsSoFar >= end.runs) return null;
   const within = (at: Date): Date | null => {
@@ -158,6 +183,16 @@ export function nextRun(schedule: Schedule, after: Date, runsSoFar = 0): Date | 
   return null;
 }
 
+/**
+ * What any schedule does next, strictly after `after`: a time, `WAITS` for one that starts when something happens, or null when
+ * it has ended. This is what is saved as a task's next time.
+ */
+export function nextTime(schedule: Schedule, after: Date, runsSoFar = 0): Date | Waits | null {
+  const { repeat } = schedule;
+  if (repeat.kind === "event") return WAITS;
+  return nextRun({ ...schedule, repeat }, after, runsSoFar);
+}
+
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
@@ -173,9 +208,13 @@ export function zoneWords(timeZone: string): string {
   return `${(timeZone.split("/").at(-1) ?? timeZone).replace(/_/g, " ")} time`;
 }
 
-/** The schedule in a sentence: "Every day at 9:00 AM, Colombo time." */
-export function describeSchedule(schedule: Schedule): string {
+/**
+ * The schedule in a sentence: "Every day at 9:00 AM, Colombo time." One that waits says what for: "When a build finishes in Shop,
+ * at most once a day." `projectName` is the name of the project it waits on, when the caller has read it.
+ */
+export function describeSchedule(schedule: Schedule, projectName?: string | null): string {
   const { repeat, timeZone, end } = schedule;
+  if (repeat.kind === "event") return eventSentence(repeat, projectName);
   const zone = zoneWords(timeZone);
   const when =
     repeat.kind === "once"
@@ -202,5 +241,7 @@ export function describeSchedule(schedule: Schedule): string {
 
 /** The shortest gap between two runs of a repeat, in minutes: what a plan's "how often" limit is checked against. */
 export function shortestGapMinutes(repeat: Repeat): number {
+  // One that waits can start as often as its own gap lets it.
+  if (repeat.kind === "event") return repeat.gap;
   return repeat.kind === "hourly" ? 60 : repeat.kind === "once" ? Infinity : repeat.kind === "monthly" ? 28 * 1440 : 1440;
 }

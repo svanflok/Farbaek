@@ -41,6 +41,8 @@ export const AGENT_LIMITS: Record<PlanId, number> = {
 
 /** The most times a schedule can come due in any 30 days. */
 export function runsIn30Days(repeat: Repeat): number {
+  // One that waits can start once in each of its gaps at most. (An agent keeps times: this is here so every schedule has an answer.)
+  if (repeat.kind === "event") return Math.floor((30 * 1440) / repeat.gap);
   if (repeat.kind === "once") return 1;
   if (repeat.kind === "hourly") return 720;
   if (repeat.kind === "daily") return 30;

@@ -2,14 +2,26 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { AgentContext } from "@/core/automation/agents";
+import { eventFactsSchema, type EventFacts, type EventKind, type EventNames } from "@/core/automation/events";
 import type { HomeTask } from "@/core/automation/home";
-import { scheduleSchema, type Schedule } from "@/core/automation/schedule";
+import { WAITS, scheduleSchema, type Schedule, type Waits } from "@/core/automation/schedule";
 import { DEFAULT_OPTIONS, taskOptionsSchema, type TaskOptions } from "@/core/automation/tasks";
+import { siteAddress } from "@/server/publish/config";
 
 /**
  * Scheduled tasks in the database (stage 271, ADR 0278). People's changes and the runner's claims go through the service-role-only
  * functions of migration v106, which check the person again; a person's own tasks and runs are read as them, through row-level security.
+ *
+ * A task that waits for something to happen (stage 358, ADR 0360) has no next time. The database keeps one that never comes
+ * ('infinity'), so the task stays active and is never due by the clock: `stamp` writes it and `timeOrNone` reads it back as none.
+ * Nothing else here may write or read a task's next time.
  */
+
+/** A next time as the database takes it: a time, the one that never comes for a task that waits, or none for one that has ended. */
+export const NEVER_COMES = "infinity";
+export const stamp = (at: Date | Waits | null): string | null => (at === null ? null : at === WAITS ? NEVER_COMES : at.toISOString());
+/** A next time as it is read: the one that never comes is no time at all. */
+export const timeOrNone = (at: string | null): string | null => (at === null || at === NEVER_COMES || at === "-infinity" ? null : at);
 
 export type StoreResult<T> = { ok: true; value: T } | { ok: false; code: string };
 /** The database's refusals arrive as the exception's own word (P0001), or FORBIDDEN (42501). */
@@ -30,7 +42,7 @@ export interface TaskWrite {
   instruction: string;
   schedule: Schedule;
   options: TaskOptions;
-  nextRunAt: Date | null;
+  nextRunAt: Date | Waits | null;
   maxActive: number;
 }
 
@@ -44,7 +56,7 @@ export async function saveTask(admin: SupabaseClient, who: Person, i: TaskWrite)
     p_instruction: i.instruction,
     p_schedule: i.schedule,
     p_options: i.options,
-    p_next_run_at: i.nextRunAt?.toISOString() ?? null,
+    p_next_run_at: stamp(i.nextRunAt),
     p_max_active: i.maxActive,
   });
   if (error) return refusal(error);
@@ -52,8 +64,8 @@ export async function saveTask(admin: SupabaseClient, who: Person, i: TaskWrite)
   return row.success && row.data[0] ? { ok: true, value: row.data[0] } : { ok: false, code: "UNAVAILABLE" };
 }
 
-export async function setTaskState(admin: SupabaseClient, who: Person, taskId: string, state: "active" | "paused", nextRunAt: Date | null, maxActive: number): Promise<StoreResult<null>> {
-  const { error } = await admin.rpc("app_scheduled_task_state", { p_org: who.orgId, p_actor: who.userId, p_task: taskId, p_state: state, p_next_run_at: nextRunAt?.toISOString() ?? null, p_max_active: maxActive });
+export async function setTaskState(admin: SupabaseClient, who: Person, taskId: string, state: "active" | "paused", nextRunAt: Date | Waits | null, maxActive: number): Promise<StoreResult<null>> {
+  const { error } = await admin.rpc("app_scheduled_task_state", { p_org: who.orgId, p_actor: who.userId, p_task: taskId, p_state: state, p_next_run_at: stamp(nextRunAt), p_max_active: maxActive });
   return error ? refusal(error) : { ok: true, value: null };
 }
 
@@ -112,7 +124,7 @@ export interface RunFinish {
   detail: string | null;
   conversationId: string | null;
   messageId: string | null;
-  nextRunAt: Date | null;
+  nextRunAt: Date | Waits | null;
   retryAt: Date | null;
   pauseReason: string | null;
   /** The task's due times in a row that didn't finish, after this one. */
@@ -139,6 +151,16 @@ export interface ScheduledStore {
    * database has no links yet. Throws when it couldn't be read: the run is then tried again rather than made without it.
    */
   runPayload(runId: string): Promise<string | null>;
+  /**
+   * What happened to start this run (stage 358), for a task that waits; null when nothing did, or the database has no such tasks
+   * yet. Throws when it couldn't be read: the run is then tried again rather than made without knowing what it is about.
+   */
+  runEvent(runId: string): Promise<EventFacts | null>;
+  /**
+   * The names of what happened, read for the run: the project, the task and a published site's address. Named by workspace in
+   * every read, and each one null when it is gone or couldn't be read: a run is told less, never something guessed.
+   */
+  eventNames(orgId: string, facts: EventFacts): Promise<EventNames>;
 }
 
 const agentContextSchema = z.object({
@@ -195,7 +217,7 @@ export function createScheduledStore(admin: SupabaseClient): ScheduledStore {
         p_detail: i.detail,
         p_conversation: i.conversationId,
         p_message: i.messageId,
-        p_next_run_at: i.nextRunAt?.toISOString() ?? null,
+        p_next_run_at: stamp(i.nextRunAt),
         p_retry_at: i.retryAt?.toISOString() ?? null,
         p_pause_reason: i.pauseReason,
         p_failures: i.failuresInRow,
@@ -228,6 +250,36 @@ export function createScheduledStore(admin: SupabaseClient): ScheduledStore {
       }
       return typeof data === "string" && data.length > 0 ? data : null;
     },
+    async runEvent(runId) {
+      const { data, error } = await admin.rpc("app_scheduled_run_event", { p_run: runId });
+      if (error) {
+        if (functionNotThereYet(error)) return null;
+        throw new Error("EVENT_UNREADABLE");
+      }
+      if (data === null || data === undefined) return null;
+      // What the database wrote itself: one that doesn't read is a fault, never "nothing happened".
+      const facts = eventFactsSchema.safeParse(data);
+      if (!facts.success) throw new Error("EVENT_UNREADABLE");
+      return facts.data;
+    },
+    async eventNames(orgId, facts) {
+      const none = Promise.resolve({ data: null, error: null });
+      // By workspace as well as by id: this client isn't held to one workspace by row-level security.
+      const [project, task, site] = await Promise.all([
+        facts.projectId ? admin.from("projects").select("name").eq("org_id", orgId).eq("id", facts.projectId).maybeSingle() : none,
+        facts.taskId ? admin.from("tasks").select("title").eq("org_id", orgId).eq("id", facts.taskId).maybeSingle() : none,
+        facts.on === "site_published" && facts.projectId ? admin.from("sites").select("name, live_deployment_id").eq("org_id", orgId).eq("project_id", facts.projectId).maybeSingle() : none,
+      ]);
+      const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
+      const live = site.data as { name?: unknown; live_deployment_id?: unknown } | null;
+      const name = live && live.live_deployment_id ? text(live.name) : null;
+      return {
+        project: text((project.data as { name?: unknown } | null)?.name),
+        task: text((task.data as { title?: unknown } | null)?.title),
+        // Its address on Farbaek's own sites domain, and only while it is live: a site taken offline since has none to give.
+        site: name ? siteAddress(name) : null,
+      };
+    },
     async position(orgId, ownerId, taskId) {
       // Named by workspace and owner: this client isn't held to a person's own rows by row-level security.
       const { data, error } = await admin.from("scheduled_tasks").select("id").eq("org_id", orgId).eq("owner_id", ownerId).eq("state", "active").is("archived_at", null).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(200);
@@ -258,6 +310,11 @@ export interface ScheduledTask {
   createdAt: string;
   /** The agent whose work this task is (stage 275), or null. An agent's task is shown and changed with its agent. */
   agentId: string | null;
+  /**
+   * For a task that waits on one project (stage 358): the project's name, or null when it isn't in the workspace any more (removed
+   * or archived), so nothing will start the task. Missing for every other task, and when the names couldn't be read.
+   */
+  projectName?: string | null;
 }
 
 export interface TaskRun {
@@ -276,6 +333,8 @@ export interface TaskRun {
   note: string | null;
   /** A call to the task's link started this run (stage 277), not its schedule and not its owner. */
   fromLink: boolean;
+  /** What happened to start this run (stage 358), for a task that waits; null when nothing did. */
+  fromEvent: EventKind | null;
 }
 
 const taskRow = z.object({
@@ -298,6 +357,28 @@ const taskRow = z.object({
 
 const TASK_COLUMNS = "id, title, instruction, schedule, options, state, state_reason, conversation_id, next_run_at, last_run_at, last_status, runs_finished, version, created_at";
 
+/** The id of the project a task waits on, when it waits on one. */
+const waitsOn = (schedule: Schedule | null): string | null => (schedule?.repeat.kind === "event" ? schedule.repeat.projectId : null);
+
+/**
+ * The names of the projects some tasks wait on, read as the person: an id that isn't in the answer is a project that is gone or
+ * archived. Null when there are none to read, or they couldn't be read: nothing is then said about a project being gone.
+ */
+async function projectNames(client: SupabaseClient, orgId: string, schedules: (Schedule | null)[]): Promise<Map<string, string> | null> {
+  const ids = [...new Set(schedules.map(waitsOn).filter((id): id is string => id !== null))];
+  if (ids.length === 0) return null;
+  const { data, error } = await client.from("projects").select("id, name").eq("org_id", orgId).is("archived_at", null).in("id", ids.slice(0, 200));
+  if (error || !data) return null;
+  const names = new Map<string, string>();
+  for (const r of data as { id?: unknown; name?: unknown }[]) if (typeof r.id === "string" && typeof r.name === "string") names.set(r.id, r.name);
+  return names;
+}
+/** What a task's row says of the project it waits on: see `ScheduledTask.projectName`. */
+const projectNameOf = (names: Map<string, string> | null, schedule: Schedule | null): { projectName?: string | null } => {
+  const id = waitsOn(schedule);
+  return id === null || names === null ? {} : { projectName: names.get(id) ?? null };
+};
+
 /** The person's tasks in this workspace, newest first; null when they couldn't be read (never shown as "none"). */
 export async function listTasks(client: SupabaseClient, orgId: string): Promise<ScheduledTask[] | null> {
   const read = (columns: string) => client.from("scheduled_tasks").select(columns).eq("org_id", orgId).is("archived_at", null).order("created_at", { ascending: false }).limit(200);
@@ -307,8 +388,9 @@ export async function listTasks(client: SupabaseClient, orgId: string): Promise<
   if (error) return null;
   const rows = z.array(taskRow).safeParse(data ?? []);
   if (!rows.success) return null;
-  return rows.data.map((r) => {
-    const schedule = scheduleSchema.safeParse(r.schedule);
+  const parsed = rows.data.map((r) => ({ r, schedule: scheduleSchema.safeParse(r.schedule) }));
+  const names = await projectNames(client, orgId, parsed.map((x) => (x.schedule.success ? x.schedule.data : null)));
+  return parsed.map(({ r, schedule }) => {
     const options = taskOptionsSchema.safeParse(r.options);
     return {
       id: r.id,
@@ -319,13 +401,14 @@ export async function listTasks(client: SupabaseClient, orgId: string): Promise<
       state: r.state,
       stateReason: r.state_reason,
       conversationId: r.conversation_id,
-      nextRunAt: r.next_run_at,
+      nextRunAt: timeOrNone(r.next_run_at),
       lastRunAt: r.last_run_at,
       lastStatus: r.last_status,
       runsFinished: r.runs_finished,
       version: r.version,
       createdAt: r.created_at,
       agentId: r.personal_agent_id ?? null,
+      ...projectNameOf(names, schedule.success ? schedule.data : null),
     };
   });
 }
@@ -342,9 +425,11 @@ export async function listHomeTasks(client: SupabaseClient, orgId: string): Prom
   if (error) return null;
   const rows = z.array(taskRow.pick({ id: true, title: true, schedule: true, state: true, state_reason: true, conversation_id: true, next_run_at: true, last_run_at: true, personal_agent_id: true })).safeParse(data ?? []);
   if (!rows.success) return null;
-  return rows.data.map((r) => {
-    const schedule = scheduleSchema.safeParse(r.schedule);
-    return { id: r.id, title: r.title, state: r.state, stateReason: r.state_reason, schedule: schedule.success ? schedule.data : null, nextRunAt: r.next_run_at, lastRunAt: r.last_run_at, conversationId: r.conversation_id, agent: Boolean(r.personal_agent_id) };
+  const tasks = rows.data.map((r) => ({ r, schedule: scheduleSchema.safeParse(r.schedule) }));
+  const names = await projectNames(client, orgId, tasks.map((x) => (x.schedule.success ? x.schedule.data : null)));
+  return tasks.map(({ r, schedule }) => {
+    const read = schedule.success ? schedule.data : null;
+    return { id: r.id, title: r.title, state: r.state, stateReason: r.state_reason, schedule: read, nextRunAt: timeOrNone(r.next_run_at), lastRunAt: r.last_run_at, conversationId: r.conversation_id, agent: Boolean(r.personal_agent_id), ...projectNameOf(names, read) };
   });
 }
 
@@ -360,6 +445,8 @@ const runRow = z.object({
   started_at: z.string(),
   note: z.string().nullable().optional(),
   from_link: z.boolean().optional(),
+  from_event: z.boolean().optional(),
+  event: z.unknown().optional(),
 });
 
 const RUN_COLUMNS = "id, task_id, due_at, status, manual, detail, conversation_id, finished_at, started_at";
@@ -370,14 +457,39 @@ const RUN_COLUMNS = "id, task_id, due_at, status, manual, detail, conversation_i
  */
 export async function listRuns(client: SupabaseClient, orgId: string, limit = 400): Promise<TaskRun[] | null> {
   const read = (columns: string) => client.from("scheduled_task_runs").select(columns).eq("org_id", orgId).order("due_at", { ascending: false }).limit(limit);
-  // The newest columns first, then as each older database has them: v109 (a link's mark), v108 (an agent's note), v106.
-  let { data, error } = await read(`${RUN_COLUMNS}, note, from_link`);
+  // The newest columns first, then as each older database has them: v112 (what happened to start it), v109 (a link's mark),
+  // v108 (an agent's note), v106.
+  let { data, error } = await read(`${RUN_COLUMNS}, note, from_link, from_event, event`);
+  if (error && columnNotThereYet(error)) ({ data, error } = await read(`${RUN_COLUMNS}, note, from_link`));
   if (error && columnNotThereYet(error)) ({ data, error } = await read(`${RUN_COLUMNS}, note`));
   if (error && columnNotThereYet(error)) ({ data, error } = await read(RUN_COLUMNS));
   if (error) return null;
   const rows = z.array(runRow).safeParse(data ?? []);
   if (!rows.success) return null;
-  return rows.data.map((r) => ({ id: r.id, taskId: r.task_id, dueAt: r.due_at, status: r.status, manual: r.manual, detail: r.detail, conversationId: r.conversation_id, finishedAt: r.finished_at, startedAt: r.started_at, note: r.note ?? null, fromLink: r.from_link === true }));
+  return rows.data.map((r) => {
+    // Only what reads as one of the things that can happen is said; anything else is a run with no such mark.
+    const facts = r.from_event === true ? eventFactsSchema.safeParse(r.event) : null;
+    return { id: r.id, taskId: r.task_id, dueAt: r.due_at, status: r.status, manual: r.manual, detail: r.detail, conversationId: r.conversation_id, finishedAt: r.finished_at, startedAt: r.started_at, note: r.note ?? null, fromLink: r.from_link === true, fromEvent: facts?.success ? facts.data.on : null };
+  });
+}
+
+/**
+ * Whether the database has v112, so a task may be saved that waits for something to happen: without it nothing would ever start
+ * one. Asked with a run that doesn't exist, which is answered "nothing" by a database that has the function and "no such
+ * function" by one that hasn't. Once it is there it stays; "not yet" is asked again after a minute.
+ */
+let eventsSeen: { ready: boolean; at: number } | null = null;
+export async function eventsReady(admin: SupabaseClient, now: number = Date.now()): Promise<boolean> {
+  if (eventsSeen && (eventsSeen.ready || now - eventsSeen.at < 60_000)) return eventsSeen.ready;
+  const { error } = await admin.rpc("app_scheduled_run_event", { p_run: "00000000-0000-4000-8000-000000000000" });
+  // Any other fault says nothing either way: not offered this time, and asked again the next.
+  if (error && !functionNotThereYet(error)) return false;
+  eventsSeen = { ready: !error, at: now };
+  return eventsSeen.ready;
+}
+/** For the tests: forgets what was seen. */
+export function forgetEventsReady(): void {
+  eventsSeen = null;
 }
 
 /** One of the person's own tasks, for an action that changes it. */

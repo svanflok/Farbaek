@@ -8,7 +8,8 @@
  * weekly report", "what happened on 5 March"), so a day or a date counts only where it is said as a time to run; words that say two
  * schedules, or one this can't hold ("every other week", "except Sunday", "until December"), read as nothing, never as a guess.
  */
-import { isRealDate, wallClock, type Repeat, type Schedule } from "./schedule";
+// Words say times: a task that waits for something to happen is read by `eventFromWords` (stage 358), never here.
+import { isRealDate, wallClock, type TimedRepeat as Repeat, type TimedSchedule as Schedule } from "./schedule";
 
 export interface FromWords {
   schedule: Schedule;

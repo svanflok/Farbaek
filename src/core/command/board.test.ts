@@ -173,6 +173,17 @@ describe("all work, sorted by what it needs", () => {
     expect(board.scheduled[3]).toMatchObject({ status: "paused", label: "Paused" });
   });
 
+  it("says a task that waits for something to happen is waiting, with what it waits for and no time", () => {
+    const waiting = { repeat: { kind: "event" as const, on: "site_published" as const, projectId: null, gap: 1440 as const }, timeZone: "UTC", end: { kind: "never" as const } };
+    const board = buildBoard(facts({ scheduled: { tasks: [task("w", { schedule: waiting, nextRunAt: null }), task("t")], runs: [] } }));
+    expect(ids(board.scheduled)).toEqual(["task:t", "task:w"]);
+    expect(board.scheduled[1]).toMatchObject({ status: "pending", label: "Waiting", line: "When any site is published, at most once a day.", at: null, when: null, href: "/app/scheduled" });
+    // Once the thing has happened, its run is due like any other, in progress.
+    const due = buildBoard(facts({ scheduled: { tasks: [task("w", { schedule: waiting, nextRunAt: "2026-11-25T11:59:00Z" })], runs: [] } }));
+    expect(due.scheduled).toEqual([]);
+    expect(due.working[0]).toMatchObject({ label: "Due now", line: "When any site is published, at most once a day." });
+  });
+
   it("lists the latest that finished, builds and scheduled runs together, newest first, each as it ended", () => {
     const board = buildBoard(
       facts({
