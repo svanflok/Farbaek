@@ -1,4 +1,6 @@
 import { memo, type PointerEvent as ReactPointerEvent } from "react";
+import { drawnText, textBox } from "@/core/survey/lettering/drawn";
+import { shapeData, shapePieces } from "@/core/survey/lettering/face";
 import { entityGroup } from "@/core/survey/sheet/entities";
 import type { SceneColor, SceneItem, SheetPage } from "@/core/survey/sheet/scene";
 
@@ -9,11 +11,14 @@ import type { SceneColor, SceneItem, SheetPage } from "@/core/survey/sheet/scene
  */
 
 const COLOR: Record<SceneColor, string> = {
-  ink: "var(--color-ink)",
-  muted: "var(--color-ink-2)",
-  faint: "var(--color-ink-3)",
-  red: "var(--color-failed)",
-  paper: "var(--color-surface)",
+  // The names a piece of the page can set for itself (data-theme), so a sample kept on white paper is white at night too (stage 371).
+  ink: "var(--ink)",
+  muted: "var(--ink-2)",
+  faint: "var(--ink-3)",
+  red: "var(--failed)",
+  paper: "var(--surface)",
+  // The mark under an unfinished copy is only ever printed; here so every colour of the scene has one.
+  wash: "var(--line)",
 };
 
 export interface SheetSvgProps {
@@ -32,6 +37,8 @@ export interface SheetSvgProps {
   marks?: ReadonlySet<string>;
   /** Whether an item can be dragged (a label on an unlocked layer), so it shows a move cursor. */
   draggable?: (item: SceneItem) => boolean;
+  /** The selected line moves when it's dragged (stage 365), so the pointer over it says so. */
+  grabs?: boolean;
   onEntityPointerDown?: (item: SceneItem, event: ReactPointerEvent<SVGElement>) => void;
   label: string;
   className?: string;
@@ -81,24 +88,26 @@ function symbolBoxes(items: readonly SceneItem[]): Map<string, { item: SceneItem
 function itemProps(item: SceneItem, props: ItemsProps, picked: ReadonlySet<string>) {
   const entity = item.entity;
   const selected = entity !== undefined && (entity === props.selected || picked.has(entity));
-  const marked = entity !== undefined && props.marks !== undefined && (props.marks.has(entity) || props.marks.has(entityGroup(entity)));
+  // Words of the title are marked by the field they come from (stage 366): one line of it, never the whole block.
+  const marked = props.marks !== undefined && ((entity !== undefined && (props.marks.has(entity) || props.marks.has(entityGroup(entity)))) || (item.kind === "text" && item.source !== undefined && props.marks.has(item.source)));
   return {
     "data-entity": entity,
-    style: entity && props.draggable?.(item) ? { cursor: "move" } : entity && props.onEntityPointerDown ? { cursor: "pointer" } : undefined,
+    style: entity && (props.draggable?.(item) || (selected && props.grabs && item.kind === "path")) ? { cursor: "move" } : entity && props.onEntityPointerDown ? { cursor: "pointer" } : undefined,
     onPointerDown: entity && props.onEntityPointerDown ? (e: ReactPointerEvent<SVGElement>) => props.onEntityPointerDown!(item, e) : undefined,
     selected,
     marked,
   };
 }
 
-/** Rotation, then the lean of slanted lettering, both about the text's own point, as the PDF writer applies them. */
-function textTransform(item: { x: number; y: number; rotate: number; slant?: number }): string | undefined {
-  if (!item.rotate && !item.slant) return undefined;
+/** Rotation, then the lean of slanted lettering and its width, all about the text's own point, as the PDF writer applies them. */
+function textTransform(item: { x: number; y: number; rotate: number; slant?: number }, wide = 1): string | undefined {
+  if (!item.rotate && !item.slant && wide === 1) return undefined;
   const x = item.x.toFixed(3);
   const y = item.y.toFixed(3);
   const parts = [`translate(${x} ${y})`];
   if (item.rotate) parts.push(`rotate(${item.rotate.toFixed(3)})`);
   if (item.slant) parts.push(`skewX(${(-item.slant).toFixed(3)})`);
+  if (wide !== 1) parts.push(`scale(${wide} 1)`);
   parts.push(`translate(${-item.x} ${-item.y})`);
   return parts.join(" ");
 }
@@ -109,7 +118,7 @@ export function SheetSvg(props: SheetSvgProps) {
   const dot = (x: number, y: number) => `M${x} ${y}h0.001`;
   return (
     <svg viewBox={`${vx} ${vy} ${vw} ${vh}`} role="img" aria-label={label} className={className} preserveAspectRatio="xMidYMid meet">
-      <rect x={0} y={0} width={page.widthMm} height={page.heightMm} fill="var(--color-surface)" />
+      <rect x={0} y={0} width={page.widthMm} height={page.heightMm} fill={COLOR.paper} />
       <Items page={page} {...items} badge={Math.max(1.6, vw / 120)} />
       {/* The alignment guides while a word or label is dragged (stage 297): a thin dashed line across the page, never on paper. */}
       {guides?.x != null ? <path d={`M${guides.x} 0V${page.heightMm}`} fill="none" stroke="var(--color-accent)" strokeWidth={1} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" pointerEvents="none" data-guide="x" /> : null}
@@ -187,8 +196,8 @@ const Items = memo(function Items(props: ItemsProps & { page: SheetPage; badge: 
           return (
             <g key={i}>
               {/* The fill's own opacity, not color-mix(): before Chrome 111 an SVG fill it can't read is drawn black (stage 293). */}
-              {marked ? <path d={d} fill={item.closed ? "var(--color-accent)" : "none"} fillOpacity={0.07} stroke="var(--color-accent)" strokeWidth={item.width + 2.2} strokeOpacity={0.22} strokeLinejoin="round" /> : null}
-              {selected ? <path d={d} fill="none" stroke="var(--color-accent)" strokeWidth={item.width + 1.2} strokeOpacity={0.35} strokeLinejoin="round" /> : null}
+              {marked ? <path d={d} fill={item.closed ? "var(--color-accent)" : "none"} fillOpacity={0.07} stroke="var(--color-accent)" strokeWidth={item.width + 2.2} strokeOpacity={0.22} strokeLinejoin="round" pointerEvents="none" /> : null}
+              {selected ? <path d={d} fill="none" stroke="var(--color-accent)" strokeWidth={item.width + 1.2} strokeOpacity={0.35} strokeLinejoin="round" pointerEvents="none" /> : null}
               <path
                 {...p}
                 d={d}
@@ -208,23 +217,50 @@ const Items = memo(function Items(props: ItemsProps & { page: SheetPage; badge: 
           // A selected point's circle grows; a placed symbol keeps its drawing, and a ring round it says it's selected.
           return <circle key={i} {...p} className={props.draw ? "survey-fade" : undefined} cx={item.cx} cy={item.cy} r={selected && item.layer !== "SYMBOLS" ? item.r * 1.8 : item.r} fill={item.fill ? COLOR[item.fill] : "none"} stroke={selected || marked ? "var(--color-accent)" : COLOR[item.color]} strokeWidth={item.width} />;
         }
-        return (
+        const ink = selected || marked ? "var(--color-accent)" : COLOR[item.color];
+        const { shape, fitted, under } = drawnText(item);
+        const line = under ? <path d={`M${under.points.map(([x, y]) => `${x.toFixed(3)} ${y.toFixed(3)}`).join("L")}`} fill="none" stroke={ink} strokeWidth={under.width} pointerEvents="none" /> : null;
+        if (shape) {
+          // Letters drawn as the PDF draws them, with the pen's own thickness (stage 371, ADR 0379). The box behind them is what's picked:
+          // a letter's thin strokes would be hard to touch.
+          return (
+            <g key={i} {...p} style={{ ...p.style, userSelect: "none" }} className={props.draw ? "survey-fade" : undefined} data-words={item.text}>
+              <path d={`M${textBox(item).map(([x, y]) => `${x.toFixed(3)} ${y.toFixed(3)}`).join("L")}Z`} fill="transparent" pointerEvents="all" />
+              <g fill={shape.pen === null ? ink : "none"} stroke={shape.pen === null ? "none" : ink} strokeWidth={shape.pen ?? undefined} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
+                {shapePieces(shape).map((commands, n) => (
+                  <path key={n} d={shapeData({ commands })} />
+                ))}
+              </g>
+              {line}
+            </g>
+          );
+        }
+        const words = (
           <text
             key={i}
             {...p}
-            x={item.x}
+            x={item.x + (fitted ? fitted.start / fitted.wide : 0)}
             y={item.y}
             fontSize={item.size}
             fontWeight={item.weight === "bold" ? 600 : 400}
             fontFamily={item.font === "mono" ? "var(--font-geist-mono), monospace" : "var(--font-geist), sans-serif"}
-            textAnchor={item.anchor}
-            transform={textTransform(item)}
-            fill={selected || marked ? "var(--color-accent)" : COLOR[item.color]}
+            textAnchor={fitted ? "start" : item.anchor}
+            letterSpacing={fitted?.spacing || undefined}
+            transform={textTransform(item, fitted?.wide)}
+            fill={ink}
             style={{ ...p.style, userSelect: "none" }}
             className={props.draw ? "survey-fade" : undefined}
           >
             {item.text}
           </text>
+        );
+        return line ? (
+          <g key={i}>
+            {words}
+            {line}
+          </g>
+        ) : (
+          words
         );
       })}
       {pick ? (
@@ -247,7 +283,7 @@ const Items = memo(function Items(props: ItemsProps & { page: SheetPage; badge: 
       {order.map((o) => (
         <g key={`order-${o.n}`} aria-hidden pointerEvents="none">
           <circle cx={o.x + o.r + badge * 0.9} cy={o.y - o.r - badge * 0.9} r={badge} fill="var(--color-accent)" />
-          <text x={o.x + o.r + badge * 0.9} y={o.y - o.r - badge * 0.9} fontSize={badge * 1.15} fontWeight={600} fill="var(--color-surface)" textAnchor="middle" dominantBaseline="central" fontFamily="var(--font-geist), sans-serif">
+          <text x={o.x + o.r + badge * 0.9} y={o.y - o.r - badge * 0.9} fontSize={badge * 1.15} fontWeight={600} fill={COLOR.paper} textAnchor="middle" dominantBaseline="central" fontFamily="var(--font-geist), sans-serif">
             {o.n}
           </text>
         </g>

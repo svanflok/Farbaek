@@ -8,7 +8,8 @@
  * road-width:<id>, road-dir-0:<id>, road-dir-1:<id>, adjoining:<id>, and the
  * sheet's own parts (north, scalebar, checkline, title, legend...).
  */
-import type { SceneItem, SheetPage } from "./scene";
+import { textBox } from "../lettering/drawn";
+import { advanceWidth, type SceneItem, type SheetPage } from "./scene";
 
 /** The item a part belongs to: a lot's legs and extent are the lot, a road's width and direction texts the road, a mark its point. */
 export function entityGroup(entity: string): string {
@@ -86,7 +87,11 @@ export function entityBounds(page: SheetPage, entity: string): [number, number, 
       take(item.cx - item.r, item.cy - item.r);
       take(item.cx + item.r, item.cy + item.r);
     } else {
-      // A text's box, roughly: its size high and about half its size wide per character.
+      // Lettered (stage 371): the letters' real box, turned with them. Else roughly: its size high and about half its size wide per character.
+      if (item.look) {
+        for (const [x, y] of textBox(item)) take(x, y);
+        continue;
+      }
       const w = item.text.length * item.size * 0.55;
       const x0 = item.anchor === "start" ? item.x : item.anchor === "end" ? item.x - w : item.x - w / 2;
       take(x0, item.y - item.size);
@@ -95,6 +100,42 @@ export function entityBounds(page: SheetPage, entity: string): [number, number, 
   }
   if (!Number.isFinite(minX)) return null;
   return [minX, minY, maxX - minX, maxY - minY];
+}
+
+/**
+ * Everything drawn within `reach` millimetres of a place on the page, nearest first, each thing once (stage 365): a line by its stroke, a
+ * point by its middle, words by the box round them. What a tap picks is the first; the rest are what lies under it, so something small on a
+ * lot's edge can be picked without zooming in on it.
+ */
+export function entitiesAt(page: Pick<SheetPage, "items">, x: number, y: number, reach: number, hidden?: ReadonlySet<string>): string[] {
+  const near = new Map<string, number>();
+  const keep = (entity: string, d: number) => {
+    const e = selectable(entity);
+    if (d <= reach && d < (near.get(e) ?? Infinity)) near.set(e, d);
+  };
+  for (const item of page.items) {
+    if (!item.entity || hidden?.has(item.layer) || FIXED.has(item.entity)) continue;
+    if (item.kind === "circle") keep(item.entity, Math.max(0, Math.hypot(item.cx - x, item.cy - y) - item.r));
+    else if (item.kind === "text") {
+      // The words' box, turned with them: the place is turned back about the words' own point instead.
+      const t = (-item.rotate * Math.PI) / 180;
+      const [dx, dy] = [x - item.x, y - item.y];
+      const [u, v] = [dx * Math.cos(t) - dy * Math.sin(t), dx * Math.sin(t) + dy * Math.cos(t)];
+      const w = item.look ? advanceWidth(item.text, item.size, item.font, item.look) : item.text.length * item.size * 0.55;
+      const x0 = item.anchor === "start" ? 0 : item.anchor === "end" ? -w : -w / 2;
+      keep(item.entity, Math.hypot(Math.max(x0 - u, 0, u - (x0 + w)), Math.max(-item.size - v, 0, v - item.size * 0.3)));
+    } else {
+      const n = item.points.length;
+      for (let k = 0; k < (item.closed ? n : n - 1); k++) {
+        const [a, b] = [item.points[k]!, item.points[(k + 1) % n]!];
+        const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+        const len2 = ex * ex + ey * ey;
+        const s = len2 === 0 ? 0 : Math.min(1, Math.max(0, ((x - a[0]) * ex + (y - a[1]) * ey) / len2));
+        keep(item.entity, Math.hypot(a[0] + ex * s - x, a[1] + ey * s - y));
+      }
+    }
+  }
+  return [...near].sort((a, b) => a[1] - b[1]).map(([e]) => e);
 }
 
 /** A view that shows an area with a margin, keeping the sheet's proportions: [x, y, width, height]. */
@@ -106,4 +147,18 @@ export function viewAround(area: readonly [number, number, number, number], page
   if (vw / vh > aspect) vh = vw / aspect;
   else vw = vh * aspect;
   return [x + w / 2 - vw / 2, y + h / 2 - vh / 2, vw, vh];
+}
+
+/** Things of the survey itself: picked in order for what the engine does with them ("a lot from these points"), never along with words. */
+const SURVEYED = /^(?:pt|lot):/;
+
+/**
+ * What is picked once another piece is tapped with Shift held: what was selected before it counts as the first (stage 371), as it does in
+ * every other program, where both are of one kind or both are words. Tapped again, a piece is taken out.
+ */
+export function pickedWith(picked: readonly string[], selected: string | null, entity: string): string[] {
+  if (picked.includes(entity)) return picked.filter((x) => x !== entity);
+  const kind = (e: string) => e.slice(0, e.indexOf(":") + 1);
+  const first = picked.length === 0 && selected !== null && selected !== entity && (kind(selected) === kind(entity) || (!SURVEYED.test(selected) && !SURVEYED.test(entity))) ? [selected] : [];
+  return [...first, ...picked, entity];
 }

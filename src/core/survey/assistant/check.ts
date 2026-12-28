@@ -10,21 +10,33 @@
  *   on the plan; the picked points are taken in the order picked.
  * - The model's own words carry no figures: a reply with a digit or a number
  *   word is replaced, so every number on screen came from the surveyor or the
- *   engine.
+ *   engine. A general explanation is held to the same, sentence by sentence
+ *   (explain.ts).
  * - At most 12 steps for a spoken instruction, 30 for a typed one.
  * - Nothing here can touch points, coordinates, the coordinate system, the
  *   approval, who the surveyor is, or the export.
  * Anything that can't be done is left out with the reason, or asked.
  */
 import { fold, hasPhrase } from "../ai-draft";
+import { entryFor } from "../codes";
 import { legIndex, lotName, type LayerId, type Lot, type SurveyDocument } from "../document";
+import { HOW_PICKED } from "./letter-reader";
+import { pieceName, roleOfKey } from "../lettering/dress";
+import type { LetterTarget } from "../lettering/edit";
+import type { LetterRole } from "../lettering/style";
+import { CHANGE_WORDS, KINDS, amountSaid, faceNamed, kindsSaid, landMeant, letterDo, meansAll, meansPicked, namesAKind, namesKinds, pointsAtWords, rolesOfKind, sayDo, saysEvery, styleNamed, withoutStyle, type LetterWord, type StyleName } from "../lettering/words";
 import type { SurveyPoint } from "../parcel";
+import { offsetKeyForEntity } from "../sheet/entities";
 import type { RefMap } from "./context";
+import { EXPLAIN_MAX, explained } from "./explain";
+import { hasFigure } from "./figures";
 import { scriptOf } from "./languages";
 import { readCoordinateRows, readLegs } from "./measure";
-import { type AssistField, type AssistOp, type AssistOutput, type CheckedTurn, type PlanOp } from "./ops";
+import { TODAY_FIELDS, type AssistField, type AssistOp, type AssistOutput, type CheckedTurn, type PlanOp } from "./ops";
 import { legFacing } from "./sides";
-import { numbersExactly, readCount, readDate, readLotName, readNumber, readPointList, readScale, saysNumber } from "./spoken";
+import { numbersExactly, readCount, readDate, readLotName, readNumber, readPointList, readScale } from "./spoken";
+
+export { hasFigure };
 
 export const OP_LIMIT = { voice: 12, typed: 30 } as const;
 
@@ -56,11 +68,18 @@ const FIELD_MAX: Partial<Record<AssistField, number>> = {
   remarks: 600,
 };
 const DATE_FIELDS = new Set<AssistField>(["previousPlanDate", "surveyDate", "partitionDate", "planDate"]);
+const PICK_WORDS = "Which words should it be? Tap them on the sheet and say it again, or say which, such as the title, the point numbers or the boundary notes.";
+
 const WHAT: Record<AssistOp["op"], string> = {
   view: "Showing it",
   history: "Undo or redo",
   set_layer: "A layer",
   move_label: "Moving the label",
+  set_lettering: "How words look",
+  copy_lettering: "Copying a look",
+  use_lettering: "A lettering style",
+  learn_lettering: "Lettering from an old plan",
+  save_lettering: "Saving a style",
   set_sheet: "The sheet",
   set_number: "A setting with a number",
   add_lot: "A new lot",
@@ -69,11 +88,13 @@ const WHAT: Record<AssistOp["op"], string> = {
   add_adjoining: "An adjoining land",
   add_feature: "A line",
   set_field: "A title field",
+  set_today: "Today's date",
   add_note: "A note",
   remove: "Removing it",
   answer: "An answer",
   divide: "Dividing a lot",
   enter_measurements: "Measurements",
+  explain: "An explanation",
   ask: "A question",
   cannot: "Something it can't do",
 };
@@ -89,24 +110,15 @@ export interface CheckInput {
   selection: readonly string[];
   refs: RefMap;
   inputMethod: "voice" | "typed";
+  /** The lettering styles that can be used by name: the workspace's saved ones, then the ready-made ones (stage 371). */
+  styles?: readonly StyleName[];
+  /** The surveyor's own day as a whole date (2026-12-18), for "today's date" (stage 363). Without it, today is never filled in. */
+  today?: string;
 }
 
-/** Number words the digit readers don't read: fractions, ordinals and Sinhala numbers, as whole words. */
-const FIGURE_WORDS = new Set([
-  // "first", "second", "once" and the Sinhala "එක" or "එකක්" ("the", "a") are left out: they're ordinary words in a question or a reply.
-  "half", "halves", "quarter", "quarters", "third", "thirds", "dozen", "dozens", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
-  "බින්දුව", "එකයි", "දෙක", "දෙකයි", "දෙකක්", "තුන", "තුනයි", "තුනක්", "හතර", "හතරයි", "හතරක්", "පහ", "පහයි", "පහක්", "හය", "හයයි", "හයක්", "හත", "හතයි", "හතක්", "අට", "අටයි", "අටක්", "නවය", "නමය", "නවයයි", "දහය", "දහයයි", "දහයක්", "විස්ස", "තිහ", "හතළිහ", "පනහ", "සියය", "සියයක්", "දහස", "දහසක්", "ලක්ෂය", "දශම", "භාගය", "බාගය", "පළමු", "දෙවන", "තුන්වන",
-]);
-
-/** Whether model text carries a figure: a digit in any script, a number word, a fraction or ordinal, or a Sinhala number word. */
-export function hasFigure(text: string): boolean {
-  if (/\p{N}/u.test(text) || saysNumber(text)) return true;
-  return text
-    .normalize("NFKC")
-    .toLowerCase()
-    .split(/[^\p{L}\p{M}]+/u)
-    .some((w) => FIGURE_WORDS.has(w));
-}
+/** Words that ask for today: only an instruction with one of them may put today's date anywhere. */
+const TODAY_WORDS = /\btoday(?:['’]s)?\b|\bthis day\b|අද|இன்று/i;
+const TODAY_FIELD_WORDS: Record<(typeof TODAY_FIELDS)[number], string> = { planDate: "The plan's date", surveyDate: "The survey date", partitionDate: "The partition date" };
 
 /** Text as written, for matching quotes that carry values: case, runs of spaces and quotation marks aside. Punctuation stays, since "1-5" and "1, 5" read differently. */
 function asWritten(s: string): string {
@@ -192,6 +204,7 @@ export function checkTurn(input: CheckInput): CheckedTurn {
   const dropped: { what: string; why: string }[] = [];
   let question: CheckedTurn["question"] = null;
   let cannot: CheckedTurn["cannot"] = null;
+  let explain = "";
   const byNumber = new Map(points.map((p) => [p.pointId, p]));
   const byId = new Map(points.map((p) => [p.id, p]));
   const known = new Set(byNumber.keys());
@@ -304,10 +317,48 @@ export function checkTurn(input: CheckInput): CheckedTurn {
 
   for (const op of ops) {
     const r = checkOne(op);
-    if (r) out.push(r);
+    if (r) out.push(...(Array.isArray(r) ? r : [r]));
   }
 
-  function checkOne(op: AssistOp): PlanOp | null {
+  /** Which words a change of lettering is for: the pieces picked, a kind or several, one thing on the plan, or all of them. */
+  function lettersOf(target: string, what: string): { targets: LetterTarget[]; said: string; many: boolean } | null {
+    const t = target.trim().toLowerCase();
+    const en = scriptOf(instruction) === "en";
+    const pieces = (entities: readonly string[]) => [...new Set(entities.map((e) => offsetKeyForEntity(e.replace(/^(?:mark|corner|fp):/, "pt:").replace(/^sym:/, "symw:"))).filter((k) => roleOfKey(k) !== null))];
+    const picked = pieces(input.selection);
+    // "Make this text bigger" is for the words picked, whatever it was read as: every word only when the words say every one.
+    const pointed = en && t === "all" && !saysEvery(instruction) && (picked.length > 0 ? meansPicked(instruction) : pointsAtWords(instruction));
+    if (t === "" || t === "selection" || pointed || (t === "text" && (picked.length > 0 || (en && !saysEvery(instruction) && pointsAtWords(instruction))))) {
+      if (en && t !== "" && !meansPicked(instruction)) return drop(what, "The words don't say it's for the words picked on the sheet."), null;
+      if (picked.length === 0) {
+        question ??= { text: PICK_WORDS, choices: [] };
+        return null;
+      }
+      const one = picked.length === 1 ? pieceName(picked[0]!).toLowerCase() : "";
+      return { targets: picked.map((key) => ({ kind: "item", key })), said: one ? `the ${one} you picked` : `the ${picked.length} pieces you picked`, many: picked.length > 1 || /s$/.test(one) };
+    }
+    if (t === "all" || t === "text") {
+      // Words that name a kind are about that kind: "all the point numbers" is never every word.
+      if (en && (!meansAll(instruction) || namesAKind(instruction))) return drop(what, "The words don't ask for every word on the plan."), null;
+      return { targets: [{ kind: "all" }], said: "all the words", many: true };
+    }
+    const ids = t.split(/\s*[,;]\s*|\s+and\s+/).filter(Boolean);
+    const roles = [...new Set(ids.flatMap((id) => rolesOfKind(id.replace(/\s+/g, "-")) ?? []))] as LetterRole[];
+    if (roles.length > 0 && ids.every((id) => rolesOfKind(id.replace(/\s+/g, "-")))) {
+      // Held to the surveyor's words where they name a kind at all; words of their own for one ("the writing beside the fences") are left to the card.
+      if (en && !namesKinds(instruction, roles) && KINDS.some((k) => namesKinds(instruction, k.roles))) return drop(what, `The words don't name ${kindsSaid(roles)}.`), null;
+      const said = kindsSaid(roles);
+      return { targets: roles.map((role) => ({ kind: "role", role })), said, many: roles.length > 1 || /s$/.test(said) };
+    }
+    const entity = entityOf(target);
+    const key = entity ? pieces([entity])[0] : undefined;
+    if (!entity || !key) return drop(what, "Those words aren't on the plan. Tap them on the sheet, then say it again."), null;
+    const lot = key.startsWith("lot:") ? doc.lots.find((l) => `lot:${l.id}` === key) : undefined;
+    if (lot && !namesLot(lot)) return drop(what, `The words don't name lot ${lotName(lot)}.`), null;
+    return { targets: [{ kind: "item", key }], said: lot ? `lot ${lotName(lot)}'s number` : `the ${pieceName(key).toLowerCase()}`, many: false };
+  }
+
+  function checkOne(op: AssistOp): PlanOp | PlanOp[] | null {
     // Every change needs its own words in the instruction: a change the surveyor didn't ask for never gets through on another's words.
     if ("quote" in op && !said(op.quote)) {
       drop(WHAT[op.op], "Its words aren't in what you said.");
@@ -335,7 +386,7 @@ export function checkTurn(input: CheckInput): CheckedTurn {
         return { kind: "view", action: op.action, entities, quote: op.quote };
       }
       case "history":
-        if (scriptOf(op.quote) === "en" && !(op.action === "undo" ? /\b(undo|take (?:it|that|this) back|go back|reverse)\b/i : /\b(redo|again|put (?:it|that) back)\b/i).test(op.quote)) {
+        if (scriptOf(op.quote) === "en" && !(op.action === "undo" ? /\b(undo|take (?:(?:it|that|this|the last (?:change|step)) )?back|go back|reverse)\b/i : /\b(redo|again|put (?:it|that) back)\b/i).test(op.quote)) {
           drop(op.action === "undo" ? "Undo" : "Redo", `The words don't say to ${op.action} it.`);
           return null;
         }
@@ -351,6 +402,78 @@ export function checkTurn(input: CheckInput): CheckedTurn {
         if (scriptOf(op.quote) === "en" && !LAYER_WORDS[op.layer].test(op.quote)) return dropped.push({ what: "A layer", why: "The words don't name that layer." }), null;
         return { kind: "layer", layer: op.layer, visible, locked, quote: op.quote };
       }
+      case "set_lettering": {
+        const what = WHAT.set_lettering;
+        const asks = (c: LetterWord) => scriptOf(op.quote) !== "en" || CHANGE_WORDS[c].test(op.quote);
+        if (!asks(op.change)) return drop(what, "The words don't ask for that change."), null;
+        const land = scriptOf(op.quote) === "en" ? landMeant(op.quote, op.change) : null;
+        if (land) {
+          question ??= { text: `Do you mean how the ${land.writing} ${/s$/.test(land.writing) ? "are" : "is"} written? Lettering changes nothing on the land.`, choices: [land.say] };
+          return null;
+        }
+        let to = lettersOf(op.target, what);
+        if (!to) return null;
+        if (to.targets.some((t) => t.kind === "all") && (op.change === "along_line" || op.change === "turn_left" || op.change === "turn_right")) {
+          // "The text" with nothing picked is one piece the surveyor has in mind, never the whole sheet on its side. Said of every word, it
+          // is for the ones that stand beside lines: the title and the notes have none.
+          if (scriptOf(instruction) === "en" && !/\b(?:all|every|whole)\b/i.test(instruction)) {
+            question ??= { text: "Which words should turn? Tap them on the sheet and say it again, or choose a kind.", choices: op.change === "along_line" ? ["Turn the boundary notes along the nearest line", "Turn the road names along the nearest line"] : [] };
+            return null;
+          }
+          const beside = ["adjoining", "roads", "words"] as const;
+          to = { targets: beside.map((role) => ({ kind: "role", role })), said: kindsSaid([...beside]), many: true };
+        }
+        const face = op.change === "font" && op.font.trim() && from(op.font, op.quote) ? faceNamed(op.font, doc.lettering) : null;
+        const r = letterDo(op.change, op.amount, op.quote, face);
+        if (!r.ok) return drop(what, r.why), null;
+        return { kind: "letter", targets: to.targets, do: r.do, text: sayDo(r, to.said, to.many), quote: op.quote };
+      }
+      case "copy_lettering": {
+        const what = WHAT.copy_lettering;
+        const key = input.selection.map((e) => offsetKeyForEntity(e.replace(/^(?:mark|corner|fp):/, "pt:").replace(/^sym:/, "symw:"))).find((k) => roleOfKey(k) !== null);
+        if (!key) {
+          question ??= { text: "Which words have the look to copy? Tap them on the sheet, then say it again.", choices: [] };
+          return null;
+        }
+        const to = lettersOf(op.target, what);
+        if (!to) return null;
+        if (to.targets.some((t) => t.kind === "all")) return drop(what, "Giving every word the height of one would lose the headings. Say which kind of words should look like it."), null;
+        const targets = to.targets.filter((t) => t.kind !== "item" || t.key !== key);
+        if (targets.length === 0) return drop(what, "Say which other words should look like the ones picked."), null;
+        return { kind: "letter_like", from: key, targets, text: `Letter ${to.said} like the ${pieceName(key).toLowerCase()} you picked`, quote: op.quote };
+      }
+      case "use_lettering": {
+        const what = WHAT.use_lettering;
+        const styles = input.styles ?? [];
+        const named = styleNamed(op.style && from(op.style, op.quote) ? op.style : op.quote, styles) ?? styleNamed(op.quote, styles);
+        if (!named) {
+          // The style of a plan that isn't saved here is taken from that plan's scan; nothing is made up for it.
+          if (/\b(?:plans?|drawings?|scans?|photos?|deeds?)\b/i.test(op.quote) && /\b(?:old(?:er)?|previous|earlier|uploaded|father|his|her|their|like|same|similar|that|this)\b/i.test(op.quote)) return { kind: "letter_open", what: "learn", name: "", quote: op.quote };
+          question ??= { text: "Which lettering style? None saved here has that name. One can also be taken from the scan of an old plan.", choices: [...styles.slice(0, 3).map((s) => `Use the lettering style ${s.name}`), "Take the lettering from an old plan"] };
+          return null;
+        }
+        const t = op.target.trim().toLowerCase();
+        const about = withoutStyle(instruction, named.name);
+        const en = scriptOf(instruction) === "en";
+        // Every word takes the style unless the words are for some of them: the ones picked, or a kind, which is asked about when it wasn't read.
+        const everyWord = t === "" || t === "all" || t === "text";
+        if (everyWord && en && !saysEvery(about) && namesAKind(about)) {
+          const kinds = kindsSaid([...new Set(KINDS.filter((k) => k.id !== "words" && namesKinds(about, k.roles)).flatMap((k) => k.roles))]);
+          question ??= { text: `Which words should take the style "${named.name}"?`, choices: [`Use the lettering style ${named.name} for ${kinds}`, `Use the lettering style ${named.name} for all the words`] };
+          return null;
+        }
+        const forPicks = everyWord && en && !saysEvery(about) && input.selection.length > 0 && pointsAtWords(about);
+        if (everyWord && !forPicks) return { kind: "letter_style", style: { id: named.id, name: named.name }, roles: null, keys: null, text: `Letter the plan in the style "${named.name}"`, quote: op.quote };
+        const to = lettersOf(forPicks ? "selection" : op.target, what);
+        if (!to) return null;
+        const roles = to.targets.flatMap((x) => (x.kind === "role" ? [x.role] : []));
+        const keys = to.targets.flatMap((x) => (x.kind === "item" ? [x.key] : []));
+        return { kind: "letter_style", style: { id: named.id, name: named.name }, roles: roles.length > 0 ? roles : null, keys: keys.length > 0 ? keys : null, text: `Letter ${to.said} in the style "${named.name}"`, quote: op.quote };
+      }
+      case "learn_lettering":
+        return { kind: "letter_open", what: "learn", name: "", quote: op.quote };
+      case "save_lettering":
+        return { kind: "letter_open", what: "save", name: op.name.trim() && from(op.name, op.quote) ? op.name.trim().slice(0, 80) : "", quote: op.quote };
       case "move_label": {
         const e = entityOf(op.target);
         if (!e) {
@@ -359,10 +482,15 @@ export function checkTurn(input: CheckInput): CheckedTurn {
         }
         if (scriptOf(op.quote) === "en" && !new RegExp(`\\b${op.direction}\\b`, "i").test(op.quote) && !(op.direction === "back" && /\b(reset|put back|restore)\b/i.test(op.quote)))
           return dropped.push({ what: "Moving the label", why: `The words don't say ${op.direction}.` }), null;
-        if (op.direction === "back") return { kind: "label_back", entity: e, quote: op.quote };
-        const mm = LABEL_STEP_MM[op.amount];
+        // Several pieces picked move together, by the same amount, so they keep to one another (stage 371).
+        const all = op.target.trim() === "selection" ? [...new Set(input.selection)] : [e];
+        if (op.direction === "back") return all.map((entity) => ({ kind: "label_back", entity, quote: op.quote }) as const);
+        // How far, when the words say: "5 mm to the left". Never further than a label can be moved.
+        const said = amountSaid(op.quote);
+        if (said === "unread" || (said?.unit === "mm" && !(said.value > 0 && said.value <= 100))) return drop("Moving the label", "Say how far in millimetres on the paper, up to 100, such as 5 mm."), null;
+        const mm = said?.unit === "mm" ? said.value : LABEL_STEP_MM[op.amount];
         const [dx, dy] = op.direction === "left" ? [-mm, 0] : op.direction === "right" ? [mm, 0] : op.direction === "up" ? [0, -mm] : [0, mm];
-        return { kind: "label", entity: e, dx, dy, quote: op.quote };
+        return all.map((entity) => ({ kind: "label", entity, dx, dy, quote: op.quote }) as const);
       }
       case "set_sheet": {
         const v = op.value.trim().toLowerCase();
@@ -386,6 +514,8 @@ export function checkTurn(input: CheckInput): CheckedTurn {
         }
         if (op.setting === "template") {
           if (v !== "classic" && v !== "panel") return dropped.push({ what: "The layout", why: "The layouts are classic and panel." }), null;
+          // Laying the whole sheet out again is asked for by name, as a paper size is: never read into "make the title tidier".
+          if (scriptOf(op.quote) === "en" && !new RegExp(`\\b${v}\\b`, "i").test(op.quote)) return dropped.push({ what: "The layout", why: `The words don't say ${v}.` }), null;
           return { kind: "sheet", setting: "template", value: v, quote: op.quote };
         }
         const on = ["on", "yes", "true", "show"].includes(v) ? true : ["off", "no", "false", "hide"].includes(v) ? false : null;
@@ -546,6 +676,13 @@ export function checkTurn(input: CheckInput): CheckedTurn {
         if (op.value.trim().length > max) return dropped.push({ what, why: `It's longer than ${max} characters.` }), null;
         return { kind: "field", field: op.field, value: op.value.trim(), quote: op.quote };
       }
+      case "set_today": {
+        const what = TODAY_FIELD_WORDS[op.field];
+        // Today is only ever the surveyor's own word: the instruction must say it, in the quote the operation came from.
+        if (!said(op.quote) || !TODAY_WORDS.test(op.quote)) return dropped.push({ what, why: "You didn't say today, so no date was filled in." }), null;
+        if (!input.today || !/^\d{4}-\d{2}-\d{2}$/.test(input.today) || readDate(input.today) !== input.today) return dropped.push({ what, why: "Today's date isn't known here. Say the date itself." }), null;
+        return { kind: "field", field: op.field, value: input.today, quote: op.quote, today: true };
+      }
       case "add_note": {
         if (!from(op.text, op.quote)) return dropped.push({ what: "A note", why: "Its words aren't in what you said." }), null;
         if (count.notes >= MAX.notes) return dropped.push({ what: "A note", why: `A plan holds ${MAX.notes} notes.` }), null;
@@ -570,6 +707,19 @@ export function checkTurn(input: CheckInput): CheckedTurn {
         return dropped.push({ what: "Removing it", why: "That isn't on the plan, or can't be removed." }), null;
       }
       case "answer": {
+        if (op.topic === "picked") {
+          // A point by its number, drawn ones too, then anything else the words name, then what's picked on the sheet.
+          const named = /^(?:P:|point |corner |no\.? ?)?([A-Za-z]{0,3}\d[A-Za-z0-9]*'{0,2})$/i.exec(op.target.trim())?.[1]?.toLowerCase();
+          const at = named ? (points.find((p) => p.pointId.toLowerCase() === named)?.id ?? (doc.constructed ?? []).flatMap((c) => (c.kind !== "square" && c.name.toLowerCase() === named ? [c.id] : []))[0]) : undefined;
+          const entity = at ? `pt:${at}` : op.target.trim() ? entityOf(op.target) : (input.selection[0] ?? null);
+          if (op.target.trim() && !entity) return dropped.push({ what: "Looking at it", why: `"${op.target.trim()}" isn't on the plan. Pick it on the sheet, then ask again.` }), null;
+          return { kind: "answer", topic: "picked", lotId: null, quote: "", ...(entity ? { entity } : {}) };
+        }
+        if (op.topic === "code") {
+          const said = op.target.trim();
+          if (!/^\p{L}[\p{L}\p{N}]{0,11}$/u.test(said) || !writtenIn(instruction, said, 1)) return dropped.push({ what: "What a short form means", why: "Say which one, as the plan writes it." }), null;
+          return { kind: "answer", topic: "code", lotId: null, quote: "", code: entryFor(doc.codes, said)?.code ?? said };
+        }
         const lot = op.target ? lotOf(op.target) : null;
         return { kind: "answer", topic: op.topic, lotId: lot?.id ?? null, quote: "" };
       }
@@ -626,7 +776,15 @@ export function checkTurn(input: CheckInput): CheckedTurn {
         r.problems.forEach((p) => drop("A point", p));
         return r.rows.length ? { kind: "measure", mode: "coordinates", rows: r.rows, quote: op.quote } : null;
       }
+      case "explain": {
+        const shown = explained(op.text, doc, points);
+        if (!shown) return dropped.push({ what: "An explanation", why: "It gave a figure or a detail that only the plan may give, so it isn't shown. Ask about your plan, or ask it another way." }), null;
+        // Two questions can come back as two explanations: each is kept, a paragraph to itself, as far as there is room.
+        if (explain.length + shown.length <= EXPLAIN_MAX * 2) explain = explain ? `${explain}\n${shown}` : shown;
+        return null;
+      }
       case "ask":
+        if (op.question === HOW_PICKED && input.selection.length === 0) question ??= { text: PICK_WORDS, choices: [] };
         if (!question && op.question.trim() && !hasFigure(op.question)) question = { text: op.question.trim().slice(0, 300), choices: op.choices.filter((c) => c.trim() && !hasFigure(c)).slice(0, 4).map((c) => c.trim().slice(0, 80)) };
         return null;
       case "cannot":
@@ -636,5 +794,5 @@ export function checkTurn(input: CheckInput): CheckedTurn {
   }
 
   const say = input.output.say.trim();
-  return { say: say && !hasFigure(say) ? say.slice(0, 300) : "", ops: out, dropped, question, cannot };
+  return { say: say && !hasFigure(say) ? say.slice(0, 300) : "", ops: out, dropped, question, cannot, explain };
 }
