@@ -1,7 +1,7 @@
 /**
  * The models a chat can use, as the picker lists them (stage 199, ADR 0213; stage 203, ADR 0220; stage 368, ADR 0377). People talk to
  * Farbaek AI; the model behind an answer is named truthfully by its product name, never presented as Farbaek's own. Auto is the
- * default: Claude Sonnet 5.5 answers, and thinks harder when a question needs it (intelligence.ts). A model chosen by hand is honoured
+ * default: Claude Sonnet 5.6 answers, and thinks harder when a question needs it (intelligence.ts). A model chosen by hand is honoured
  * when the plan's tier includes it.
  */
 import { maxTier, TIERS, type TierOverrides } from "@/core/agent/routing";

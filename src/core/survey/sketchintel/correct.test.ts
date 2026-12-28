@@ -109,7 +109,7 @@ describe("faults a fresh review found (stage 249)", () => {
 
   it("makes the plan's own checks read the corrected number, keeping the answer's key", () => {
     const sketch: SketchRecord = {
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       readAt: "2026-11-24T10:00:00Z",
       files: ["s.jpg"],
       readings: [{ id: "r2", file: "s.jpg", kind: "distance", text: "10.00", from: "3", to: "7", near: "" }],
@@ -175,7 +175,7 @@ describe("Farbaek's corrections are made only when they're safe and help (stage 
       return { id, file: "s.jpg", kind: "point", text: label, from: "", to: "", near: "", photo: { x: Math.round(100 + (p.e - 500_000) * 20), y: Math.round(900 - (p.n - 600_000) * 20) } };
     };
     const readings = [place("1", "1", "r1"), place("2", "2", "r2"), place("3", "3", "r3"), place("5", "5", "r5"), place("6", "6", "r6"), place("7", "7", "r7"), place("8", "8", "r8"), place("9", "4", "r9")];
-    const sketch: SketchRecord = { model: "claude-sonnet-5-5", readAt: "2026-11-24T10:00:00Z", files: ["s.jpg"], readings, unreadable: [], drawing: { lines: [line(["1", "2", "3"]), line(["3", "9", "1"])], symbols: [], areas: [] } };
+    const sketch: SketchRecord = { model: "claude-sonnet-5-6", readAt: "2026-11-24T10:00:00Z", files: ["s.jpg"], readings, unreadable: [], drawing: { lines: [line(["1", "2", "3"]), line(["3", "9", "1"])], symbols: [], areas: [] } };
     const doc: SurveyDocument = { ...emptyDocument(), sketch };
     const r = withAutoCorrections(doc, points, at);
     expect(r.corrections).toEqual([{ file: "s.jpg", label: "9", to: "4", by: null, at: "2026-11-24T10:00:00.000Z" }]);

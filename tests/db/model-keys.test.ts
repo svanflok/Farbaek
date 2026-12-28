@@ -68,7 +68,7 @@ describe("setting and removing the key", () => {
 
 describe("own-key usage", () => {
   it("logs a call and marks the key used, only while a key is set", async () => {
-    await q("select public.app_record_model_key_usage($1, $2, null, 'agent_step', 'claude-sonnet-5-5', 1000, 200, 5000, 0)", [org, USERS.alice]);
+    await q("select public.app_record_model_key_usage($1, $2, null, 'agent_step', 'claude-sonnet-5-6', 1000, 200, 5000, 0)", [org, USERS.alice]);
     expect(await admin("select operation, input_tokens, output_tokens, cache_read_tokens from public.model_key_usage where org_id = $1", [org])).toEqual([
       { operation: "agent_step", input_tokens: 1000, output_tokens: 200, cache_read_tokens: 5000 },
     ]);

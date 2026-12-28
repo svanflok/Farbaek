@@ -57,7 +57,7 @@ describe("Farbaek AI reads a question (stage 203)", () => {
   });
 });
 
-const SONNET = "claude-sonnet-5-5";
+const SONNET = "claude-sonnet-5-6";
 const PLANS = ["free", "starter", "pro", "max", "max_2x"] as const;
 const EFFORTS = ["quick", "balanced", "thorough"] as const;
 const KINDS = ["code", "reasoning", "analysis", "writing", "everyday"] as const;
@@ -155,7 +155,7 @@ describe("Farbaek AI's route (stage 203, stage 368)", () => {
   it("asks OpenAI first while Claude is failing for everyone, and says so", () => {
     const r = planChatRoute(both(), "auto", "balanced", q(), { anthropic: false, openai: true })!;
     expect(models(r)).toEqual(["gpt-6-luna", SONNET]);
-    expect(r.reason).toBe("an everyday question, while Claude Sonnet 5.5 is busy");
+    expect(r.reason).toBe("an everyday question, while Claude Sonnet 5.6 is busy");
     // OpenAI failing changes nothing, and with both failing Claude is still the one to try.
     expect(models(planChatRoute(both(), "auto", "balanced", q(), { anthropic: true, openai: false }))).toEqual([SONNET, "gpt-6-luna"]);
     const neither = planChatRoute(both(), "auto", "balanced", q(), { anthropic: false, openai: false })!;

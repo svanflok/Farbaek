@@ -9,7 +9,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { SEVERITIES } from "@/core/security/findings";
-import { draftFailure } from "./claude-status";
+import { draftFailure, noteClaudeAnswered } from "./claude-status";
 import type { DraftFailure, ProviderUsage } from "./contract-drafter";
 import { wholeAnswer } from "./whole-answer";
 
@@ -81,11 +81,12 @@ export function createAnthropicSecurityReviewer(options: { model: string; effort
           cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
           cacheReadTokens: u.cache_read_input_tokens ?? 0,
         };
+        if (!options.client) noteClaudeAnswered("security_review", options.model);
         const answer = wholeAnswer(message);
         if (!answer.ok) return { ...answer, usage };
         return { ok: true, output: answer.output, usage };
       } catch (error) {
-        return { ok: false, failure: draftFailure(error), usage: null };
+        return { ok: false, failure: draftFailure(error, "security_review", options.model, !options.client), usage: null };
       }
     },
   };

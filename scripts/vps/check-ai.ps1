@@ -30,10 +30,12 @@ probe() {
   fi
   echo "$name: HTTP $code $(grep -oE '"type":"[a-z_]+_error"|"message":"[^"]{0,220}"|"stop_reason":"[a-z_]+"' "$tmp/out" | head -n3 | tr '\n' ' ')"
 }
-probe "Plain request (Sonnet)" "" '{"model":"claude-sonnet-5-5","max_tokens":5,"messages":[{"role":"user","content":"Say ok"}]}'
-probe "As Farbaek drafts (Sonnet)" "server-side-fallback-2026-07-01" '{"model":"claude-sonnet-5-5","max_tokens":16,"fallbacks":"default","thinking":{"type":"adaptive"},"messages":[{"role":"user","content":"Say ok"}]}'
+probe "Plain request (Sonnet)" "" '{"model":"claude-sonnet-5-6","max_tokens":5,"messages":[{"role":"user","content":"Say ok"}]}'
+probe "As Farbaek drafts (Sonnet)" "server-side-fallback-2026-07-01" '{"model":"claude-sonnet-5-6","max_tokens":16,"fallbacks":"default","thinking":{"type":"adaptive"},"messages":[{"role":"user","content":"Say ok"}]}'
+# Claude Opus 5.6 is refused to an Anthropic account that doesn't keep requests for 30 days (ADR 0386).
+probe "Opus 5.6 (needs 30-day data retention)" "" '{"model":"claude-opus-5-6","max_tokens":16,"messages":[{"role":"user","content":"Say ok"}]}'
 # A plan is drafted on Sonnet with a schema, the way the SDK sends it (src/server/ai/anthropic.ts).
-probe "As a plan is drafted (Sonnet, schema)" "structured-outputs-2025-12-15" '{"model":"claude-sonnet-5-5","max_tokens":400,"thinking":{"type":"adaptive"},"output_config":{"effort":"medium","format":{"type":"json_schema","schema":{"type":"object","properties":{"ok":{"type":"string"}},"required":["ok"],"additionalProperties":false}}},"messages":[{"role":"user","content":"Say ok"}]}'
+probe "As a plan is drafted (Sonnet, schema)" "structured-outputs-2025-12-15" '{"model":"claude-sonnet-5-6","max_tokens":400,"thinking":{"type":"adaptive"},"output_config":{"effort":"medium","format":{"type":"json_schema","schema":{"type":"object","properties":{"ok":{"type":"string"}},"required":["ok"],"additionalProperties":false}}},"messages":[{"role":"user","content":"Say ok"}]}'
 
 # OpenAI (stage 202): the image studio, the chat's second model and the second check. Two free
 # model lookups and one tiny text request; no picture is made.
@@ -56,4 +58,4 @@ Write-Host "Asking Claude from the server..." -ForegroundColor Cyan
 ($remote -replace "`r", "") | ssh -i $Key -o StrictHostKeyChecking=accept-new "farbaek@$Server" "bash -s"
 if ($LASTEXITCODE -ne 0) { Write-Host "The server didn't answer. Check the connection and try again." -ForegroundColor Red; exit 1 }
 Write-Host ""
-Write-Host "HTTP 200 on the three Claude lines means Claude works, and on the three OpenAI lines (when its key is set) that OpenAI works. Copy everything above and send it to Claude." -ForegroundColor Green
+Write-Host "HTTP 200 on the four Claude lines means Claude works, and on the three OpenAI lines (when its key is set) that OpenAI works. Copy everything above and send it to Claude." -ForegroundColor Green

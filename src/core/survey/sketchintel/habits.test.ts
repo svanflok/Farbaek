@@ -80,7 +80,7 @@ describe("x marks as a building's wall (the owner's word: some surveyors hatch a
 
   it("draws the fixture's line with x marks as the building's wall, open, with no question", () => {
     const drawing = { ...SYNTH_DRAWING, lines: SYNTH_DRAWING.lines.map((l) => (l.id === "l3" ? { ...l, style: "crossed" as const } : l)) };
-    const doc: SurveyDocument = { ...emptyDocument(), codes, sketchHabits: [{ style: "crossed", code: "P" }], sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
+    const doc: SurveyDocument = { ...emptyDocument(), codes, sketchHabits: [{ style: "crossed", code: "P" }], sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
     const read = interpretDocument(doc, SYNTH_POINTS)!;
     const p = read.proposals.find((x) => x.kind === "line" && x.from.includes("l3"));
     expect(p).toMatchObject({ kind: "line", feature: "building", code: "P", layer: "BUILDINGS", closed: false });
@@ -93,7 +93,7 @@ describe("a habit on the plan", () => {
   // The fixture's unlabelled line 31 to 32, drawn double here.
   const withDouble = (habits?: SurveyDocument["sketchHabits"]): SurveyDocument => {
     const drawing = { ...SYNTH_DRAWING, lines: SYNTH_DRAWING.lines.map((l) => (l.id === "l3" ? { ...l, style: "double" as const } : l)) };
-    const doc: SurveyDocument = { ...emptyDocument(), codes, ...(habits ? { sketchHabits: habits } : {}), sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
+    const doc: SurveyDocument = { ...emptyDocument(), codes, ...(habits ? { sketchHabits: habits } : {}), sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
     return applySketch(doc, interpretDocument(doc, SYNTH_POINTS)!).document;
   };
   const asked = (doc: SurveyDocument) => interpretDocument(doc, SYNTH_POINTS)!.questions.filter((q) => q.text.startsWith("What is the line 31 and 32"));

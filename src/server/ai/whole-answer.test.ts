@@ -2,9 +2,17 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAnthropicContractDrafter } from "./anthropic";
+import type { GatewayRequest } from "@/server/agent/gateway";
+import { createAnthropicChangeProposer, createAnthropicContractDrafter } from "./anthropic";
 import { createAnthropicChat } from "./chat-anthropic";
 import { claudeStatus, resetClaudeStatus } from "./claude-status";
+import { createAnthropicFailureTestWriter } from "./failure-test-writer";
+import { createAnthropicGatewayModel } from "./gateway-model";
+import { createAnthropicLensMapper } from "./lens-mapper";
+import { createAnthropicPolicyDrafter } from "./policy-drafter";
+import { createAnthropicSecondChecker } from "./second-checker";
+import { createAnthropicSecurityReviewer } from "./security-reviewer";
+import { createAnthropicTaskNoteWriter } from "./task-note-writer";
 import { finished, unusable, wholeAnswer } from "./whole-answer";
 
 const form = { title: "A plan" };
@@ -89,5 +97,43 @@ describe("through Anthropic's own SDK, with replies made up here and no network"
     vi.stubGlobal("fetch", refuse);
     expect(await ask()).toMatchObject({ ok: false, failure: "RETENTION_OFF" });
     expect(claudeStatus().needRetention).toMatchObject([{ model: "claude-opus-5-6" }]);
+  });
+
+  it("does the same wherever else Farbaek asks Claude, and names whose account it is", async () => {
+    const model = "claude-opus-5-6";
+    const signal = new AbortController().signal;
+    const step = { model, thinking: "medium", system: "s", tools: [], messages: [{ role: "user", content: "Hi" }], maxTokens: 100 } as unknown as GatewayRequest;
+    const nothing = {} as never;
+    const callers: Record<string, (client?: Anthropic) => Promise<{ ok: boolean }>> = {
+      agent_step: (client) => createAnthropicGatewayModel(client).call(step, signal),
+      contract_draft: (client) => createAnthropicContractDrafter({ model, client }).draft({ taskTitle: "T", projectName: "P", projectDescription: null, notes: {} }, signal),
+      change_proposal: (client) => createAnthropicChangeProposer({ model, client }).propose({ contract: {}, taskTitle: "T", projectName: "P", paths: [], files: [], notes: "" } as never, signal),
+      failure_test: (client) => createAnthropicFailureTestWriter({ model, client }).write(nothing, signal),
+      lens_map: (client) => createAnthropicLensMapper({ model, client }).map(nothing, signal),
+      policy_draft: (client) => createAnthropicPolicyDrafter({ model, client }).draft(nothing, signal),
+      second_check: (client) => createAnthropicSecondChecker({ model, client }).check(nothing, signal),
+      security_review: (client) => createAnthropicSecurityReviewer({ model, client }).review([], signal),
+      task_note: (client) => createAnthropicTaskNoteWriter({ model, client }).write({ kind: "learn" } as never, signal),
+    };
+    const refuse = async () => json(400, NO_RETENTION);
+    vi.stubEnv("ANTHROPIC_API_KEY", "made-up");
+    vi.stubGlobal("fetch", refuse);
+    for (const [name, call] of Object.entries(callers)) {
+      resetClaudeStatus();
+      expect(await call(new Anthropic({ apiKey: "made-up", maxRetries: 0, fetch: refuse })), name).toMatchObject({ ok: false, failure: "RETENTION_OFF" });
+      expect(claudeStatus().needRetention, name).toEqual([]);
+      expect(await call(), name).toMatchObject({ ok: false, failure: "PROVIDER_OFF" });
+      expect(claudeStatus().needRetention, name).toMatchObject([{ model }]);
+    }
+  });
+
+  it("keeps no name or summary that was cut short", async () => {
+    const chat = (stop: string) =>
+      createAnthropicChat(new Anthropic({ apiKey: "made-up", maxRetries: 0, fetch: async () => json(200, { id: "msg_1", type: "message", role: "assistant", model: "claude-sonnet-5-6", content: [{ type: "text", text: "Half of" }], stop_reason: stop, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } }) }));
+    const signal = new AbortController().signal;
+    for (const [stop, kept] of [["end_turn", "Half of"], ["max_tokens", null], ["model_context_window_exceeded", null], ["refusal", null]] as const) {
+      expect(await chat(stop).title({ model: "claude-sonnet-5-6", question: "q", answer: "a" }, signal), stop).toMatchObject({ title: kept, usage: { outputTokens: 5 } });
+      expect(await chat(stop).complete!({ model: "claude-sonnet-5-6", system: "s", input: "i", maxOutputTokens: 50 }, signal), stop).toMatchObject({ text: kept, usage: { outputTokens: 5 } });
+    }
   });
 });

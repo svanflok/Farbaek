@@ -12,11 +12,11 @@ const BEFORE = 'export async function POST(req: Request) {\n  return new Respons
 const AFTER = 'export async function POST(req: Request) {\n  const event = JSON.parse(await req.text());\n  const signature = req.headers.get("webhook-signature");\n  await db.from("payments").insert({ id: event.id });\n  return new Response("ok");\n}\n';
 const PROPOSAL: ArenaProposal = { id: "pr1", taskId: "t1", projectId: "p1", status: "pending", changes: [{ path: "src/app/api/webhooks/route.ts", kind: "edit", content: AFTER }] };
 const TEST = "import { it, expect } from 'vitest';\nit('processes a duplicate delivery once', async () => { expect(1).toBe(1); });";
-const usage = { model: "claude-sonnet-5-5", inputTokens: 2_000, outputTokens: 600, cacheWriteTokens: 0, cacheReadTokens: 0 };
+const usage = { model: "claude-sonnet-5-6", inputTokens: 2_000, outputTokens: 600, cacheWriteTokens: 0, cacheReadTokens: 0 };
 
 /** A labelled fake writer: it never calls a model. */
 function fakeWriter(result: FailureTestOutcome) {
-  const w = { model: "claude-sonnet-5-5", maxOutputTokens: 12_000, requests: [] as unknown[], async write(r: unknown) { w.requests.push(r); return result; } };
+  const w = { model: "claude-sonnet-5-6", maxOutputTokens: 12_000, requests: [] as unknown[], async write(r: unknown) { w.requests.push(r); return result; } };
   return w satisfies FailureTestWriter & { requests: unknown[] };
 }
 
@@ -127,7 +127,7 @@ describe("runFailureFuture", () => {
     expect(r.status).toBe("reproduced");
     expect(f.finished[0]).toMatchObject({
       status: "reproduced",
-      result: { test: `${TEST}\n`, testSha256: expect.stringMatching(/^[0-9a-f]{64}$/), expects: "The second delivery is ignored.", exitCode: 1, output: expect.stringMatching(/AssertionError/), model: "claude-sonnet-5-5" },
+      result: { test: `${TEST}\n`, testSha256: expect.stringMatching(/^[0-9a-f]{64}$/), expects: "The second delivery is ignored.", exitCode: 1, output: expect.stringMatching(/AssertionError/), model: "claude-sonnet-5-6" },
     });
     expect(f.ledger).toEqual(["settled"]);
   });

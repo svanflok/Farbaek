@@ -9,7 +9,7 @@
 import { approxTokens, reserveUnits } from "@/core/billing/rate-card";
 import { acceptSecondCheck, checkerModel, secondCheckRequest, type SecondCheckResult } from "@/core/trust/second-check";
 import { failureCode } from "@/server/ai/claude-status";
-import { RETENTION_OFF_WORDS } from "@/server/ai/contract-drafter";
+import { OFF_NOT_COUNTED } from "@/server/ai/contract-drafter";
 import { SECOND_CHECK_SYSTEM_PROMPT, secondCheckMessage, type SecondChecker } from "@/server/ai/second-checker";
 import { platformModels } from "@/server/platform/state";
 import { refundUsage, reserveUsage, resolvePlan, settleUsage, type AiUsageDeps } from "./ai-usage";
@@ -31,7 +31,7 @@ const FAILURES = {
   INCOMPLETE: "The second check came back incomplete, so it wasn't counted. Try again.",
   PROVIDER_BUSY: "The AI provider is busy, so it wasn't counted. Try again in a minute.",
   PROVIDER_ERROR: "The second check didn't finish, so it wasn't counted. Try again.",
-  RETENTION_OFF: RETENTION_OFF_WORDS,
+  ...OFF_NOT_COUNTED,
 } as const;
 
 export interface SecondCheckers {

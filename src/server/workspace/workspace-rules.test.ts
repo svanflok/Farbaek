@@ -8,7 +8,7 @@ import type { WriteDeps } from "./use-cases";
 import { activateRules, draftRules, RULES_MANAGERS_ONLY, RULES_NOT_IN_PLAN, testDraftRules, type RulesDeps } from "./workspace-rules";
 
 const PRO: BillingSnapshot = { state: "active", paidPlanId: "pro" };
-const USAGE = { model: "claude-sonnet-5-5", inputTokens: 900, outputTokens: 300 };
+const USAGE = { model: "claude-sonnet-5-6", inputTokens: 900, outputTokens: 300 };
 const doc = { schema: "farbaek.workspace-rules/v1", rules: [{ id: "r1", paths: ["src/billing/"], effect: "owner_approval", reason: "Billing needs an owner." }] };
 const hashOf = async (d: unknown) => {
   const p = parseRuleSet(d);
@@ -61,7 +61,7 @@ function fakeDeps(over: { role?: OrgRole; billing?: BillingSnapshot; activateErr
 
 function fakeDrafter(result: PolicyDraftOutcome | Error) {
   const d = {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     maxOutputTokens: 4_000,
     requests: [] as unknown[],
     async draft(request: unknown) {

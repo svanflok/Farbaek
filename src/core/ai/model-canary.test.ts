@@ -3,8 +3,8 @@ import { reserveUnits } from "../billing/rate-card";
 import { CANARY_MAX_OUTPUT_TOKENS, compareRuns, estimateCanary, pricedModel, type CanarySide, type CanaryTaskReport } from "./model-canary";
 
 const side = (over: Partial<CanarySide> = {}): CanarySide => ({
-  model: "claude-sonnet-5-5",
-  answeredBy: "claude-sonnet-5-5",
+  model: "claude-sonnet-5-6",
+  answeredBy: "claude-sonnet-5-6",
   ok: true,
   failure: null,
   files: ["src/a.ts"],
@@ -22,22 +22,22 @@ const task = (id: string, current: Partial<CanarySide>, candidate: Partial<Canar
   current: side(current),
   candidate: side({ model: "claude-opus-5-5", answeredBy: "claude-opus-5-5", ...candidate }),
 });
-const compare = (tasks: CanaryTaskReport[]) => compareRuns({ tier: "standard", current: "claude-sonnet-5-5", candidate: "claude-opus-5-5", tasks, startedAt: "a", finishedAt: "b" });
+const compare = (tasks: CanaryTaskReport[]) => compareRuns({ tier: "standard", current: "claude-sonnet-5-6", candidate: "claude-opus-5-5", tasks, startedAt: "a", finishedAt: "b" });
 
 describe("the canary", () => {
   it("only switches to models Farbaek has a price for", () => {
     expect(pricedModel("claude-opus-5-5")).toBe("claude-opus-5-5");
-    expect(pricedModel("claude-sonnet-5-6")).toBeNull();
-    expect(pricedModel("claude-sonnet-5-5-20260901")).toBeNull();
+    expect(pricedModel("claude-sonnet-5-7")).toBeNull();
+    expect(pricedModel("claude-sonnet-5-6-20260901")).toBeNull();
   });
 
   it("estimates the most it could cost, both models, every task at full output", () => {
-    const est = estimateCanary([10_000, 20_000], "claude-sonnet-5-5", "claude-opus-5-5");
-    const expected = [10_000, 20_000].reduce((n, p) => n + reserveUnits("claude-sonnet-5-5", p, CANARY_MAX_OUTPUT_TOKENS) + reserveUnits("claude-opus-5-5", p, CANARY_MAX_OUTPUT_TOKENS), 0);
+    const est = estimateCanary([10_000, 20_000], "claude-sonnet-5-6", "claude-opus-5-5");
+    const expected = [10_000, 20_000].reduce((n, p) => n + reserveUnits("claude-sonnet-5-6", p, CANARY_MAX_OUTPUT_TOKENS) + reserveUnits("claude-opus-5-5", p, CANARY_MAX_OUTPUT_TOKENS), 0);
     expect(est.units).toBe(expected);
     expect(est.usd).toBeCloseTo(expected * 0.0001);
     // An unpriced candidate is priced as the most expensive model, so the estimate never runs low.
-    expect(estimateCanary([10_000], "claude-sonnet-5-5", "claude-sonnet-9").units).toBe(estimateCanary([10_000], "claude-sonnet-5-5", "claude-fable-5-1").units);
+    expect(estimateCanary([10_000], "claude-sonnet-5-6", "claude-sonnet-9").units).toBe(estimateCanary([10_000], "claude-sonnet-5-6", "claude-fable-5-1").units);
   });
 
   it("says what differed, in sentences", () => {

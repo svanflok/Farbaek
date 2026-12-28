@@ -156,19 +156,19 @@ describe("premium directions and first builds (ADR 0158)", () => {
   });
 
   it("estimates a whole site as more work than a change, and never past 100%", () => {
-    const change = estimateRunShare({ model: "claude-sonnet-5-5", effort: "balanced", periodUnits: 5_000 })!;
-    const site = estimateRunShare({ model: "claude-sonnet-5-5", effort: "balanced", periodUnits: 5_000, wholeSite: true })!;
+    const change = estimateRunShare({ model: "claude-sonnet-5-6", effort: "balanced", periodUnits: 5_000 })!;
+    const site = estimateRunShare({ model: "claude-sonnet-5-6", effort: "balanced", periodUnits: 5_000, wholeSite: true })!;
     expect(site.low).toBeGreaterThan(change.low);
     expect(site.high).toBe(change.high);
     // Never more than the whole period, however small the allowance.
-    expect(estimateRunShare({ model: "claude-sonnet-5-5", effort: "deep", periodUnits: 500, wholeSite: true })!.high).toBe(100);
+    expect(estimateRunShare({ model: "claude-sonnet-5-6", effort: "deep", periodUnits: 500, wholeSite: true })!.high).toBe(100);
   });
 });
 
 describe("estimateRunShare", () => {
   it("gives a range of whole percents, widest for Deep", () => {
-    const balanced = estimateRunShare({ model: "claude-sonnet-5-5", effort: "balanced", periodUnits: 100_000 })!;
-    const deep = estimateRunShare({ model: "claude-sonnet-5-5", effort: "deep", periodUnits: 100_000 })!;
+    const balanced = estimateRunShare({ model: "claude-sonnet-5-6", effort: "balanced", periodUnits: 100_000 })!;
+    const deep = estimateRunShare({ model: "claude-sonnet-5-6", effort: "deep", periodUnits: 100_000 })!;
     expect(balanced.low).toBeGreaterThanOrEqual(1);
     expect(balanced.high).toBeGreaterThan(balanced.low);
     expect(deep.high).toBeGreaterThan(balanced.high);
@@ -176,8 +176,8 @@ describe("estimateRunShare", () => {
 
   it("is never below 1% and is null without an allowance", () => {
     expect(estimateRunShare({ model: "claude-haiku-5-5", effort: "fast", periodUnits: 100_000_000 })).toEqual({ low: 1, high: 1 });
-    expect(estimateRunShare({ model: "claude-sonnet-5-5", effort: "balanced", periodUnits: null })).toBeNull();
-    expect(estimateRunShare({ model: "claude-sonnet-5-5", effort: "balanced", periodUnits: 0 })).toBeNull();
+    expect(estimateRunShare({ model: "claude-sonnet-5-6", effort: "balanced", periodUnits: null })).toBeNull();
+    expect(estimateRunShare({ model: "claude-sonnet-5-6", effort: "balanced", periodUnits: 0 })).toBeNull();
   });
 });
 

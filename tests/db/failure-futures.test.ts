@@ -92,7 +92,7 @@ const OBSERVED = {
   durationMs: 4200,
   output: "AssertionError: expected 2 to be 1",
   reason: "The failure happened.",
-  model: "claude-sonnet-5-5",
+  model: "claude-sonnet-5-6",
 };
 
 describe("starting a trial", () => {
@@ -148,7 +148,7 @@ describe("running and finishing", () => {
   it("records a scenario the AI couldn't test, or a trial that didn't run, with the reason", async () => {
     const { proposal } = await pending("Untestable");
     const id = await start(proposal);
-    await finish(id, "not_testable", { reason: "Two deliveries need the provider's real retry timing.", model: "claude-sonnet-5-5" });
+    await finish(id, "not_testable", { reason: "Two deliveries need the provider's real retry timing.", model: "claude-sonnet-5-6" });
     expect((await admin<{ status: string; reason: string }>("select status, reason from public.failure_futures where id = $1", [id]))[0]).toMatchObject({ status: "not_testable", reason: expect.stringMatching(/retry timing/) });
   });
 

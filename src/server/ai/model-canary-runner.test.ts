@@ -54,9 +54,9 @@ describe("the canary suite", () => {
 
 describe("runCanary", () => {
   it("runs each task on both models in turn, judges them the same way, and records the report with its hash", async () => {
-    const { d, finished, calls } = deps({ "claude-sonnet-5-5": ok("claude-sonnet-5-5"), "claude-opus-5-5": ok("claude-opus-5-5") });
-    expect(await runCanary(d, { id: "run-1", tier: "standard", current: "claude-sonnet-5-5", candidate: "claude-opus-5-5" }, [task])).toBe("finished");
-    expect(calls).toEqual(["claude-sonnet-5-5", "claude-opus-5-5"]);
+    const { d, finished, calls } = deps({ "claude-sonnet-5-6": ok("claude-sonnet-5-6"), "claude-opus-5-5": ok("claude-opus-5-5") });
+    expect(await runCanary(d, { id: "run-1", tier: "standard", current: "claude-sonnet-5-6", candidate: "claude-opus-5-5" }, [task])).toBe("finished");
+    expect(calls).toEqual(["claude-sonnet-5-6", "claude-opus-5-5"]);
     const done = finished[0]!;
     expect(done).toMatchObject({ id: "run-1", status: "finished", sha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
     const report = (done as { report: CanaryReport }).report;
@@ -66,19 +66,19 @@ describe("runCanary", () => {
   });
 
   it("records a refusal or a broken call as that side's failure, not the canary's", async () => {
-    const { d, finished } = deps({ "claude-sonnet-5-5": ok("claude-sonnet-5-5"), "claude-opus-5-5": { ok: false, failure: "REFUSED", usage: null } });
-    await runCanary(d, { id: "run-2", tier: "standard", current: "claude-sonnet-5-5", candidate: "claude-opus-5-5" }, [task]);
+    const { d, finished } = deps({ "claude-sonnet-5-6": ok("claude-sonnet-5-6"), "claude-opus-5-5": { ok: false, failure: "REFUSED", usage: null } });
+    await runCanary(d, { id: "run-2", tier: "standard", current: "claude-sonnet-5-6", candidate: "claude-opus-5-5" }, [task]);
     const report = (finished[0] as { report: CanaryReport }).report;
     expect(report.tasks[0]!.candidate).toMatchObject({ ok: false, failure: "The model declined the request.", units: 0 });
     expect(report.differences[0]).toBe("The candidate gave a usable proposal for 0 of 1 tasks; the current model for 1.");
 
-    const thrown = deps({ "claude-sonnet-5-5": new Error("socket hang up"), "claude-opus-5-5": ok("claude-opus-5-5") });
-    await runCanary(thrown.d, { id: "run-3", tier: "standard", current: "claude-sonnet-5-5", candidate: "claude-opus-5-5" }, [task]);
+    const thrown = deps({ "claude-sonnet-5-6": new Error("socket hang up"), "claude-opus-5-5": ok("claude-opus-5-5") });
+    await runCanary(thrown.d, { id: "run-3", tier: "standard", current: "claude-sonnet-5-6", candidate: "claude-opus-5-5" }, [task]);
     expect((thrown.finished[0] as { report: CanaryReport }).report.tasks[0]!.current).toMatchObject({ ok: false, failure: "The call failed." });
   });
 
   it("records the run as failed when it can't finish", async () => {
-    const { d, finished } = deps({ "claude-sonnet-5-5": ok("claude-sonnet-5-5"), "claude-opus-5-5": ok("claude-opus-5-5") });
+    const { d, finished } = deps({ "claude-sonnet-5-6": ok("claude-sonnet-5-6"), "claude-opus-5-5": ok("claude-opus-5-5") });
     let first = true;
     const failing: CanaryRunDeps = {
       ...d,
@@ -90,7 +90,7 @@ describe("runCanary", () => {
         finished.push(i);
       },
     };
-    expect(await runCanary(failing, { id: "run-4", tier: "standard", current: "claude-sonnet-5-5", candidate: "claude-opus-5-5" }, [task])).toBe("failed");
+    expect(await runCanary(failing, { id: "run-4", tier: "standard", current: "claude-sonnet-5-6", candidate: "claude-opus-5-5" }, [task])).toBe("failed");
     expect(finished[0]).toEqual({ id: "run-4", status: "failed", failure: "The canary stopped: database unavailable." });
   });
 });

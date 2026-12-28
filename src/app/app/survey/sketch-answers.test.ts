@@ -60,7 +60,7 @@ const { saveSurveyDrawingAction, setKeptAsSurveyedAction } = await import("./act
 const PROJECT = "11111111-1111-4111-8111-111111111111";
 // Written 40.50 between 1 and 2, which the coordinates make 40.000 m: a real difference.
 const SKETCH: SketchRecord = {
-  model: "claude-sonnet-5-5",
+  model: "claude-sonnet-5-6",
   readAt: "2026-11-23T10:00:00.000Z",
   files: ["sketch-sample.jpg"],
   readings: [{ id: "r1", file: "sketch-sample.jpg", kind: "distance", text: "40.50", from: "1", to: "2", near: "" }],

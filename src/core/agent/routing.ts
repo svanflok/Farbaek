@@ -36,8 +36,8 @@ export const TIERS = ["fast", "standard", "strong", "frontier"] as const;
 export type Tier = (typeof TIERS)[number];
 
 export const TIER_MODELS: Record<ModelFamily, Record<Tier, ModelId>> = {
-  // One model for the fast and the standard tier (ADR 0377): Haiku is no longer used. Opus 5.6 took Opus 5.5's place (ADR 0386).
-  anthropic: { fast: "claude-sonnet-5-5", standard: "claude-sonnet-5-5", strong: "claude-opus-5-6", frontier: "claude-fable-5-1" },
+  // One model for the fast and the standard tier (ADR 0377): Haiku is no longer used. Sonnet 5.6 and Opus 5.6 took the places of the 5.5 models (ADR 0386).
+  anthropic: { fast: "claude-sonnet-5-6", standard: "claude-sonnet-5-6", strong: "claude-opus-5-6", frontier: "claude-fable-5-1" },
   // Gemini has no frontier tier above Argon.
   gemini: { fast: "gemini-3.5-flash-lite", standard: "gemini-3.8-flash", strong: "gemini-4-argon", frontier: "gemini-4-argon" },
 };

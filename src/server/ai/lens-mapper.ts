@@ -8,7 +8,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { LensSuggestionSchema, type LensRequest, type LensSuggestionOutput } from "@/core/realityloop/lens-suggestion";
-import { draftFailure } from "./claude-status";
+import { draftFailure, noteClaudeAnswered } from "./claude-status";
 import type { DraftFailure, ProviderUsage } from "./contract-drafter";
 import { wholeAnswer } from "./whole-answer";
 
@@ -60,11 +60,12 @@ export function createAnthropicLensMapper(options: { model: string; effort?: "lo
           cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
           cacheReadTokens: u.cache_read_input_tokens ?? 0,
         };
+        if (!options.client) noteClaudeAnswered("lens_map", options.model);
         const answer = wholeAnswer(message);
         if (!answer.ok) return { ...answer, usage };
         return { ok: true, output: answer.output, usage };
       } catch (error) {
-        return { ok: false, failure: draftFailure(error), usage: null };
+        return { ok: false, failure: draftFailure(error, "lens_map", options.model, !options.client), usage: null };
       }
     },
   };

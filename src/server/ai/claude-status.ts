@@ -19,8 +19,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { log } from "@/server/observability/log";
 import type { DraftFailure } from "./contract-drafter";
 
-/** A failure as Survey Studio names it: the usual four, and Claude not accepting the account, Farbaek's or the workspace's own. */
-export type ClaudeFailure = DraftFailure | "PROVIDER_OFF" | "OWN_KEY_OFF";
+/** A failure as Survey Studio names it: the usual ones, and Claude not accepting the workspace's own key. */
+export type ClaudeFailure = DraftFailure | "OWN_KEY_OFF";
 
 /** What Claude turned away: the account's key, its credit, a model it can't use, the form the answer must fit, or an account without the data retention a model needs. */
 export type OffReason = "key" | "credit" | "model" | "format" | "retention";
@@ -99,9 +99,13 @@ export function resetClaudeStatus(): void {
   state.retention.clear();
 }
 
-/** A failed call as a caller that has no name for Farbaek's own account being turned away says it (stage 373). */
-export function draftFailure(error: unknown): DraftFailure {
-  if (offReason(error) === "retention") return "RETENTION_OFF";
+/**
+ * A failed call, named for a caller that says only the usual failures and an account without data retention (stage 373). `farbaeks` is
+ * whether it was on Farbaek's own account; then what stays wrong is kept for the Health page.
+ */
+export function draftFailure(error: unknown, call: string, model: string, farbaeks: boolean): DraftFailure {
+  if (farbaeks) noteClaudeFailed(error, call, model);
+  if (offReason(error) === "retention") return farbaeks ? "PROVIDER_OFF" : "RETENTION_OFF";
   if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionTimeoutError) return "PROVIDER_BUSY";
   if (error instanceof Anthropic.APIError) return "PROVIDER_ERROR";
   // The SDK raises a plain AnthropicError when an answer doesn't parse into its form.

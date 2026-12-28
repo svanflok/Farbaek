@@ -245,7 +245,7 @@ export function createAnthropicSurveyDrafter(options: { model: string; client?: 
           model: options.model,
           max_tokens: SURVEY_DRAFT_MAX_OUTPUT_TOKENS,
           thinking: { type: "adaptive" },
-          // High: what Anthropic advises for Sonnet 5.5, which at lower effort with a form to fill can think until the limit ends it (ADR 0376).
+          // High: what Anthropic advised for Sonnet 5.5, which at lower effort with a form to fill could think until the limit ended it (ADR 0376). Carried over to 5.6, not measured on it.
           output_config: { effort: "high", format: answerFormat(schema) },
           system,
           messages: [{ role: "user", content }],

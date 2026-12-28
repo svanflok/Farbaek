@@ -157,7 +157,7 @@ export function createAnthropicChat(own?: Anthropic): ChatModel {
         );
         const text = message.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text ?? null;
         return {
-          title: message.stop_reason === "refusal" ? null : text,
+          title: finished(message.stop_reason) ? text : null,
           usage: { model: message.model, inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens, cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0, cacheReadTokens: message.usage.cache_read_input_tokens ?? 0 },
         };
       } catch {
@@ -179,7 +179,7 @@ export function createAnthropicChat(own?: Anthropic): ChatModel {
         );
         const text = message.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text ?? null;
         return {
-          text: message.stop_reason === "refusal" ? null : text,
+          text: finished(message.stop_reason) ? text : null,
           usage: { model: message.model, inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens, cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0, cacheReadTokens: message.usage.cache_read_input_tokens ?? 0 },
         };
       } catch {

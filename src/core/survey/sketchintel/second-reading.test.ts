@@ -23,10 +23,10 @@ const LINES = [line("l1", ["1", "2"]), line("l2", ["2", "3"], { reads: 1 }), lin
 
 /** The sketch read and drawn, as a read puts it on the plan, and the check's verdicts by the numbers each item runs through. */
 const readAndChecked = (lines = LINES, verdict: (nums: string) => "drawn" | "not_drawn" | "unsure" = (n) => (n === "5,2" || n === "2,5" ? "not_drawn" : "drawn")): SurveyDocument => {
-  const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-28T10:00:00Z", files: ["s.jpg"], readings: [], unreadable: [], drawing: { lines, symbols: [], areas: [] } } };
+  const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-28T10:00:00Z", files: ["s.jpg"], readings: [], unreadable: [], drawing: { lines, symbols: [], areas: [] } } };
   const drawn = applySketch(base, interpretDocument(base, POINTS)!).document;
   const items = checkItems(drawn, POINTS).map((it) => ({ key: it.key, points: it.points, verdict: it.kind === "lot" ? ("not_drawn" as const) : verdict(it.points.join(",")), note: "The right side runs 2 to 3." }));
-  return { ...drawn, sketch: { ...drawn.sketch!, check: { model: "claude-sonnet-5-5", at: "2026-11-28T10:03:00Z", items, missing: [] } } };
+  return { ...drawn, sketch: { ...drawn.sketch!, check: { model: "claude-sonnet-5-6", at: "2026-11-28T10:03:00Z", items, missing: [] } } };
 };
 const lotArea = (d: SurveyDocument) =>
   d.lots.map((l) => {

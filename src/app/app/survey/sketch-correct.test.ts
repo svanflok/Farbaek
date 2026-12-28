@@ -58,7 +58,7 @@ const at = (pointId: string, e: number, n: number) => ({ id: `00000000-0000-4000
 const POINTS = [at("1", 0, 0), at("2", 10, 0), at("3", 10, 10), at("4", 0, 10), at("7", 4, 6)];
 const line = (id: string, points: string[]) => ({ id, file: "sketch-sample.jpg", points, label: "MW", style: "double" as const, closes: false, certain: true });
 const SKETCH: SketchRecord = {
-  model: "claude-sonnet-5-5",
+  model: "claude-sonnet-5-6",
   readAt: "2026-11-24T10:00:00.000Z",
   files: ["sketch-sample.jpg"],
   readings: [{ id: "r1", file: "sketch-sample.jpg", kind: "point", text: "7", from: "", to: "", near: "" }],

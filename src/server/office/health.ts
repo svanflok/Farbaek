@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { tierModels } from "@/core/agent/routing";
 import { modelName } from "@/core/billing/model-names";
 import { FLAG_DETAILS, isPlatformFlag } from "@/core/office/flags";
 import type { JobStatus } from "@/core/ops/jobs";
@@ -12,6 +13,7 @@ import { waitingFor } from "@/core/support/support";
 import { claudeStatus, type ClaudeStatus, type OffReason } from "@/server/ai/claude-status";
 import { deploymentInfo } from "@/server/deployment";
 import { readJobStatuses } from "@/server/ops/jobs";
+import { platformModels } from "@/server/platform/state";
 
 const Count = z.coerce.number().int().nonnegative();
 const Snapshot = z.object({
@@ -125,27 +127,37 @@ const CLAUDE_CALLS: Record<string, string> = {
   sketch_check: "checking a field sketch",
   contract_draft: "drafting a plan",
   change_proposal: "suggesting a change",
+  agent_step: "a build's step",
+  second_check: "the second check of a change",
+  lens_map: "linking changes to a plan",
+  policy_draft: "drafting a workspace's rules",
+  security_review: "the security review",
+  failure_test: "writing a failure trial's test",
+  task_note: "explaining or auditing a task",
 };
 
-/** Whether Claude takes Farbaek's requests (stage 364): what it last said to this server. No call yet is unknown, never OK. */
-export function claudeCheck(s: ClaudeStatus, now: Date): HealthCheck {
+/**
+ * Whether Claude takes Farbaek's requests (stage 364): what it last said to this server. No call yet is unknown, never OK. A model the
+ * account can't use counts only while Farbaek asks it (`inUse`): after a tier is moved off it, or a canary of it, nobody asks it again
+ * and nothing would clear the note.
+ */
+export function claudeCheck(s: ClaudeStatus, now: Date, inUse: readonly string[]): HealthCheck {
   const base = { key: "claude", label: "Claude" };
   const ago = (at: number) => `${waitingFor(new Date(at).toISOString(), now)} ago`;
   if (s.last && !s.last.ok && s.last.off) return { ...base, state: "attention", value: "Turned away", detail: `${CLAUDE_OFF[s.last.off]} Last tried ${ago(s.last.at)}.` };
+  const refused = s.needRetention.filter((m) => inUse.includes(m.model));
+  const troubles: { value: string; detail: string }[] = [];
   if (s.refusedForms.length > 0)
-    return {
-      ...base,
-      state: "attention",
+    troubles.push({
       value: `${plural(s.refusedForms.length, "kind")} of request refused`,
       detail: `Claude refuses the form for ${s.refusedForms.map((f) => CLAUDE_CALLS[f.call] ?? f.call).join(", ")}, so it fails every time until the form is made smaller (src/server/ai/answer-format.ts). Last tried ${ago(s.refusedForms[0]!.at)}.`,
-    };
-  if (s.needRetention.length > 0)
-    return {
-      ...base,
-      state: "attention",
-      value: `${plural(s.needRetention.length, "model")} refused`,
-      detail: `Claude won't answer with ${s.needRetention.map((m) => modelName(m.model)).join(", ")} until Farbaek's Anthropic account keeps requests for 30 days. In the Claude Console, open Data retention, choose the workspace Farbaek's key belongs to and select Standard data retention. Last tried ${ago(s.needRetention[0]!.at)}.`,
-    };
+    });
+  if (refused.length > 0)
+    troubles.push({
+      value: `${plural(refused.length, "model")} refused`,
+      detail: `Claude won't answer with ${refused.map((m) => modelName(m.model)).join(", ")} until Farbaek's Anthropic account keeps requests for 30 days. In the Claude Console, open Data retention, choose the workspace Farbaek's key belongs to and select Standard data retention. Last tried ${ago(refused[0]!.at)}.`,
+    });
+  if (troubles.length > 0) return { ...base, state: "attention", value: troubles.map((t) => t.value).join(", "), detail: troubles.map((t) => t.detail).join(" ") };
   if (!s.last) return { ...base, state: "unknown", value: "Not asked yet", detail: "Nobody has used Claude since this server started." };
   return { ...base, state: "ok", value: "Answering", detail: `It last answered ${ago(s.last.at)}.` };
 }
@@ -181,7 +193,7 @@ export async function loadHealth(admin: SupabaseClient, now = new Date()): Promi
   if (error) return { error: "The database didn't answer the health check. Supabase may be down, or this server can't reach it." };
   const parsed = Snapshot.safeParse(data);
   if (!parsed.success) return { error: "The database answered in an unexpected shape. Migration v23 may not be applied." };
-  return { checks: [...healthChecks(parsed.data, dbMs, now), claudeCheck(claudeStatus(), now), ...jobChecks(await readJobStatuses(admin, now), now)], snapshot: parsed.data };
+  return { checks: [...healthChecks(parsed.data, dbMs, now), claudeCheck(claudeStatus(), now, Object.values(tierModels("anthropic", platformModels()))), ...jobChecks(await readJobStatuses(admin, now), now)], snapshot: parsed.data };
 }
 
 /** What this server process knows about itself. Names and numbers only, never a secret. */

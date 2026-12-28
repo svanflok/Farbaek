@@ -11,10 +11,13 @@
 import type { ModelId } from "@/core/billing/model-names";
 
 /**
- * Each line, newest first. The two older Opus models were never offered: Anthropic may hand them a question Opus 5.6 declined, and an
- * answer one of them wrote is continued by the Opus the person picked.
+ * Each line, newest first. Sonnet 5, Opus 5 and Opus 4.8 were never offered: Anthropic may hand them a question the newest declined, and
+ * an answer one of them wrote is continued by the Sonnet or Opus the person picked.
  */
-const LINES: readonly (readonly ModelId[])[] = [["claude-opus-5-6", "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8"]];
+const LINES: readonly (readonly ModelId[])[] = [
+  ["claude-opus-5-6", "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8"],
+  ["claude-sonnet-5-6", "claude-sonnet-5-5", "claude-sonnet-5"],
+];
 
 /** What a saved pick means among the models offered now: itself, else the newest of its line that is offered, else null. */
 export function pickAmong<T extends string>(id: string, offered: readonly T[]): T | null {

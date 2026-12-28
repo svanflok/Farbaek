@@ -45,7 +45,7 @@ const { interpretDocument } = await import("@/core/survey/sketchintel/findings")
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
 const drawn = (): SurveyDocument => {
-  const doc: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing: SYNTH_DRAWING } };
+  const doc: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing: SYNTH_DRAWING } };
   return applySketch(doc, interpretDocument(doc, SYNTH_POINTS)!).document;
 };
 

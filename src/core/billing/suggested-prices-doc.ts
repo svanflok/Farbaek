@@ -12,7 +12,7 @@ const usd = (n: number) => `$${n.toFixed(2)}`;
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
 const FAST: ModelId = "gpt-6-luna";
-const STANDARD: ModelId = "claude-sonnet-5-5";
+const STANDARD: ModelId = "claude-sonnet-5-6";
 const SUBSCRIBERS = [100, 500, 1_000, 5_000, 10_000, 50_000];
 
 function planRow(plan: SuggestedPlan): string {

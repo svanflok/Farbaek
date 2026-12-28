@@ -54,7 +54,7 @@ describe("the checks and sources report", () => {
       // The last two are lines no longer on the plan as measured: not counted.
       items: [all3(lines[0]!, "ink"), all3(lines[1]!, "no_ink"), all3(lines[2]!, "unclear"), { ...all3(lines[2]!, "ink"), key: "feature:gone" }, { ...all3(lines[0]!, "no_ink"), key: lines[0]!.key + "x" }],
     };
-    const doc = { ...data.drawing.document, sketch: { model: "claude-sonnet-5-5", readAt: "2026-12-01T09:59:00.000Z", files: ["s.jpg"], readings: [], unreadable: [], ink } };
+    const doc = { ...data.drawing.document, sketch: { model: "claude-sonnet-5-6", readAt: "2026-12-01T09:59:00.000Z", files: ["s.jpg"], readings: [], unreadable: [], ink } };
     const withSketch = { ...data, drawing: { ...data.drawing, document: doc } };
     const input = await planInputFor(withSketch);
     const r = reportInputFor(withSketch, input, buildPlan(input), new Date("2026-12-01T12:00:00Z"));

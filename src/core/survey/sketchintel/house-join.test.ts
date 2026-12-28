@@ -29,7 +29,7 @@ const WALLS = line("l2", ["5", "6", "7"], { style: "hatched" });
 
 const docWith = (lines: SketchLine[]): SurveyDocument => {
   const drawing: SketchDrawing = { lines, symbols: [], areas: [{ id: "a1", file: "s.jpg", label: "house", around: [] }] };
-  const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-28T10:00:00Z", files: ["s.jpg"], readings: [...placed, label], unreadable: [], drawing } };
+  const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-28T10:00:00Z", files: ["s.jpg"], readings: [...placed, label], unreadable: [], drawing } };
   return applySketch(base, interpretDocument(base, POINTS)!).document;
 };
 const buildings = (d: SurveyDocument) => d.features.filter((f) => f.closed && f.layer === "BUILDINGS").map((f) => f.points.map((id) => POINTS.find((p) => p.id === id)!.pointId).join("-"));

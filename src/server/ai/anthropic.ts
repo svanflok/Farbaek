@@ -24,7 +24,7 @@ import { CONTRACT_SYSTEM_PROMPT, PROPOSAL_SYSTEM_PROMPT, contractBriefMessage, p
 import { wholeAnswer } from "./whole-answer";
 
 /** The model when none is routed (the smoke test). Use cases route per plan and effort (src/core/agent/routing.ts). */
-export const CONTRACT_DRAFT_MODEL = "claude-sonnet-5-5";
+export const CONTRACT_DRAFT_MODEL = "claude-sonnet-5-6";
 
 const MAX_OUTPUT_TOKENS = 8_000;
 
@@ -104,7 +104,7 @@ export function createAnthropicContractDrafter(options: AnthropicCallOptions = {
         return { ok: true, draft: answer.output, usage };
       } catch (error) {
         logProviderError("contract_draft", model, error, !options.client);
-        return { ok: false, failure: draftFailure(error), usage: null };
+        return { ok: false, failure: draftFailure(error, "contract_draft", model, !options.client), usage: null };
       }
     },
   };
@@ -141,7 +141,7 @@ export function createAnthropicChangeProposer(options: AnthropicCallOptions = {}
         return { ok: true, output: answer.output, usage };
       } catch (error) {
         logProviderError("change_proposal", model, error, !options.client);
-        return { ok: false, failure: draftFailure(error), usage: null };
+        return { ok: false, failure: draftFailure(error, "change_proposal", model, !options.client), usage: null };
       }
     },
   };

@@ -63,9 +63,10 @@ interface Facts {
 const FACTS: Record<ModelId, Facts> = {
   // Not used since 2026-12-19 (ADR 0377): kept so older answers and usage keep their name and price.
   "claude-haiku-5-5": { provider: "anthropic", makes: "text", roles: [], priceReadOn: null },
-  "claude-sonnet-5-5": { provider: "anthropic", makes: "text", roles: ["chat", "build"], priceReadOn: null },
-  // Only where Anthropic hands it a question Sonnet 5.5 declined.
-  "claude-sonnet-5": { provider: "anthropic", makes: "text", roles: [], note: "Only when Anthropic hands it a question Sonnet 5.5 declined", priceReadOn: "2026-12-19" },
+  "claude-sonnet-5-6": { provider: "anthropic", makes: "text", roles: ["chat", "build"], priceReadOn: "2026-12-28" },
+  // Sonnet 5.6 took its place (ADR 0386): kept so older answers and usage keep their name and price.
+  "claude-sonnet-5-5": { provider: "anthropic", makes: "text", roles: [], note: "Only when Anthropic hands it a question Sonnet 5.6 declined", priceReadOn: "2026-12-28" },
+  "claude-sonnet-5": { provider: "anthropic", makes: "text", roles: [], note: "Only when Anthropic hands it a question Sonnet 5.6 declined", priceReadOn: "2026-12-28" },
   // Opus and Fable answer only when a person picks them in Chat (ADR 0377).
   "claude-opus-5-6": { provider: "anthropic", makes: "text", roles: ["chat"], priceReadOn: "2026-12-28" },
   // Opus 5.6 took its place (ADR 0386): kept so older answers and usage keep their name and price.

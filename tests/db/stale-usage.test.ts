@@ -64,7 +64,7 @@ describe("usage a stopped server left reserved", () => {
     const live = await reserve(200);
     const settled = await reserve(400);
     const refunded = await reserve(500);
-    await asService(() => db.query("select public.app_settle_usage($1, $2, 'settled', 250, 'claude-sonnet-5-5', 1200, 800, 0, 0, null, null)", [org, settled]));
+    await asService(() => db.query("select public.app_settle_usage($1, $2, 'settled', 250, 'claude-sonnet-5-6', 1200, 800, 0, 0, null, null)", [org, settled]));
     await asService(() => db.query("select public.app_settle_usage($1, $2, 'refunded', 0, null, null, null, null, null, 'failed', null)", [org, refunded]));
     await age(live, 20);
     await age(settled, 600);
@@ -156,7 +156,7 @@ describe("usage a stopped server left reserved", () => {
     const stale = await reserve(300);
     await age(stale, 90);
     await release();
-    await expect(asService(() => db.query("select public.app_settle_usage($1, $2, 'settled', 280, 'claude-sonnet-5-5', 1200, 800, 0, 0, null, null)", [org, stale]))).rejects.toThrow();
+    await expect(asService(() => db.query("select public.app_settle_usage($1, $2, 'settled', 280, 'claude-sonnet-5-6', 1200, 800, 0, 0, null, null)", [org, stale]))).rejects.toThrow();
     expect(await used()).toBe(0);
   });
 

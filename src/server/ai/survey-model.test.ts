@@ -1,5 +1,5 @@
 /**
- * Survey Studio asks one model for everything (stage 367, ADR 0376): Claude Sonnet 5.5, with the settings it needs. Nothing here calls
+ * Survey Studio asks one model for everything (stage 367, ADR 0376): Claude Sonnet 5.6, with the settings it needs. Nothing here calls
  * a model: the requests are caught as they would be sent.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -18,7 +18,7 @@ afterEach(() => {
   switched.tiers = {};
 });
 
-const SONNET = "claude-sonnet-5-5";
+const SONNET = "claude-sonnet-5-6";
 type Sent = { model: string; max_tokens: number; thinking?: { type: string }; output_config: { effort: string } };
 
 /** A client that keeps each request and never sends it. */
@@ -32,7 +32,7 @@ function caught() {
 }
 
 describe("the one model Survey Studio asks", () => {
-  it("is Sonnet 5.5, and a switch of the other tiers never moves it", () => {
+  it("is Sonnet 5.6, and a switch of the other tiers never moves it", () => {
     expect(surveyModel("anthropic").model).toBe(SONNET);
     switched.tiers = { fast: "claude-fable-5-1", strong: "claude-haiku-5-5", frontier: "claude-opus-5-5" };
     expect(surveyModel("anthropic").model).toBe(SONNET);
@@ -76,7 +76,7 @@ describe("what is sent with it", () => {
     for (const s of sent) {
       expect(s).toMatchObject({ model: SONNET, thinking: { type: "adaptive" }, output_config: { effort: "high" } });
       expect(s.max_tokens).toBeGreaterThanOrEqual(SURVEY_DRAFT_MAX_OUTPUT_TOKENS);
-      // Sonnet 5.5 refuses a request that sets these.
+      // Sonnet 5.6 refuses a request that sets these.
       for (const refused of ["temperature", "top_p", "top_k", "tool_choice"]) expect(s).not.toHaveProperty(refused);
     }
   });

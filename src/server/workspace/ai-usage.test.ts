@@ -146,7 +146,7 @@ describe("Survey Studio's AI is free while it's tested (ADR 0212)", () => {
 describe("metering", () => {
   it("prices a call at its real tokens, cache included", () => {
     // Sonnet: 1,000 in ($0.002) + 500 out ($0.005) + 20,000 cache reads ($0.002) = $0.009.
-    expect(unitsFor({ model: "claude-sonnet-5-5-20260901", inputTokens: 1_000, outputTokens: 500, cacheReadTokens: 20_000 })).toBe(90);
+    expect(unitsFor({ model: "claude-sonnet-5-6-20260901", inputTokens: 1_000, outputTokens: 500, cacheReadTokens: 20_000 })).toBe(90);
   });
 
   it("reserves less for a typical draft on a fast model than on a strong one", () => {
@@ -167,7 +167,7 @@ describe("free retries", () => {
     };
     return { d, calls };
   }
-  const usage = { model: "claude-sonnet-5-5", inputTokens: 1_000, outputTokens: 500 };
+  const usage = { model: "claude-sonnet-5-6", inputTokens: 1_000, outputTokens: 500 };
   const plus = resolveEffectivePlan({ state: "active", paidPlanId: "plus" }, NOW);
 
   it("is refunded from the plan's retry hold-back while it lasts", async () => {
@@ -188,7 +188,7 @@ describe("free retries", () => {
 });
 
 describe("a settlement the database couldn't be reached for (ADR 0279)", () => {
-  const usage = { model: "claude-sonnet-5-5", inputTokens: 1_000, outputTokens: 500 };
+  const usage = { model: "claude-sonnet-5-6", inputTokens: 1_000, outputTokens: 500 };
   /** A database that answers each settlement in turn from `answers`, then succeeds. */
   function deps(answers: ({ ok: false; error: string } | "throws")[]) {
     const calls: Parameters<AiUsageDeps["settleUsage"]>[0][] = [];

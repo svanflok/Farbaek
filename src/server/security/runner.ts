@@ -28,6 +28,7 @@ import { buildSecurityReport, securityReportDigest, type CheckOutcome } from "@/
 import { riskiestFiles, runRules, type ProjectFile } from "@/core/security/rules";
 import { canonicalHash } from "@/core/trust/canonical-json";
 import type { AgentStore } from "@/server/agent/service";
+import { OFF_NOT_COUNTED } from "@/server/ai/contract-drafter";
 import { SECURITY_REVIEW_SYSTEM_PROMPT, reviewMessage, type SecurityReviewer } from "@/server/ai/security-reviewer";
 import { log } from "@/server/observability/log";
 import { refundUsage, reserveUsage, resolvePlan, settleUsage, type AiUsageDeps, type ModelSource, type UsageContext } from "@/server/workspace/ai-usage";
@@ -243,7 +244,8 @@ async function aiReview(
   }
   if (!outcome.ok) {
     await refundUsage(deps.usage, { orgId: person.orgId, entryId: reserved.value.entryId, usage: outcome.usage, reason: "failed" });
-    return { ok: false, reason: "The AI review didn't finish, so it wasn't counted. Farbaek's rules and the package audit still ran.", model: reviewer.model };
+    const off = outcome.failure === "RETENTION_OFF" || outcome.failure === "PROVIDER_OFF" ? OFF_NOT_COUNTED[outcome.failure] : null;
+    return { ok: false, reason: `${off ?? "The AI review didn't finish, so it wasn't counted."} Farbaek's rules and the package audit still ran.`, model: reviewer.model };
   }
   await settleUsage(deps.usage, { orgId: person.orgId, entryId: reserved.value.entryId, usage: outcome.usage });
   // Model output is untrusted: keep only findings about files it was shown, with a line inside the file.

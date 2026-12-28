@@ -31,11 +31,12 @@ export interface ModelRate {
 
 export const RATE_CARD: Record<ModelId, ModelRate> = {
   "claude-haiku-5-5": { label: MODEL_NAMES["claude-haiku-5-5"], provider: "anthropic", input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01, longPrompt: { aboveTokens: 100_000, multiplier: 5 } },
+  // Sonnet and Opus 5.6 (ADR 0386) cost what the 5.5 models do. Anthropic's pricing page, 2026-12-28: one price at any prompt length.
+  "claude-sonnet-5-6": { label: MODEL_NAMES["claude-sonnet-5-6"], provider: "anthropic", input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
   "claude-sonnet-5-5": { label: MODEL_NAMES["claude-sonnet-5-5"], provider: "anthropic", input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
-  // Never asked for by Farbaek: Anthropic may hand it a question Sonnet 5.5 declined (ADR 0377), and the reply then names it. Listed so
-  // that answer has its name and its price. Anthropic's model page, 2026-12-19. After Sonnet 5.5, whose ids it is the beginning of.
+  // Never asked for by Farbaek: Anthropic may hand it a question a newer Sonnet declined (ADR 0377), and the reply then names it. Listed so
+  // that answer has its name and its price. Anthropic's pricing page, 2026-12-28. After 5.6 and 5.5, whose ids it is the beginning of.
   "claude-sonnet-5": { label: MODEL_NAMES["claude-sonnet-5"], provider: "anthropic", input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.2 },
-  // Opus (ADR 0386). Anthropic's pricing page, 2026-12-28: one price at any prompt length.
   "claude-opus-5-6": { label: MODEL_NAMES["claude-opus-5-6"], provider: "anthropic", input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
   "claude-opus-5-5": { label: MODEL_NAMES["claude-opus-5-5"], provider: "anthropic", input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
   // Never asked for by Farbaek: Anthropic may hand either a question Opus 5.6 declined, and the reply then names it. Opus 5 stays after
@@ -52,7 +53,7 @@ export const RATE_CARD: Record<ModelId, ModelRate> = {
   // write charge. Above 272K prompt tokens input doubles and output is 1.5x; metering the whole call at 2x there never under-meters.
   "gpt-6.1-terra": { label: MODEL_NAMES["gpt-6.1-terra"], provider: "openai", input: 1, output: 5, cacheWrite: 1, cacheRead: 0.05, longPrompt: { aboveTokens: 272_000, multiplier: 2 } },
   // Farbaek AI's chat (stage 203, ADR 0220): OpenAI's pricing page (developers.openai.com/api/docs/pricing), read 2026-11-17, standard
-  // tier. Luna costs what Haiku 5.5 does, Sol what Sonnet 5.5 does, Astra what Fable 5.1 does. Caching is automatic with no write charge
+  // tier. Luna costs what Haiku 5.5 does, Sol what Sonnet does, Astra what Fable 5.1 does. Caching is automatic with no write charge
   // on these calls. Above 272K prompt tokens input doubles and output is 1.5x; metering the whole call at 2x there never under-meters.
   "gpt-6-luna": { label: MODEL_NAMES["gpt-6-luna"], provider: "openai", input: 0.1, output: 0.5, cacheWrite: 0.1, cacheRead: 0.01, longPrompt: { aboveTokens: 272_000, multiplier: 2 } },
   "gpt-6.1-sol": { label: MODEL_NAMES["gpt-6.1-sol"], provider: "openai", input: 2, output: 10, cacheWrite: 2, cacheRead: 0.1, longPrompt: { aboveTokens: 272_000, multiplier: 2 } },
@@ -72,9 +73,16 @@ export interface TokenUsage {
   cacheReadTokens?: number;
 }
 
-/** A model id as a provider reports it ("claude-sonnet-5-5-20260901"), matched to its rate. Unknown models price as the most expensive one, so nothing is under-metered. */
+/** What may follow a Claude model's name in an id: its date. "claude-opus-5-7" is a model of its own, not a kind of "claude-opus-5". */
+const CLAUDE_DATE = /^(-\d{8}|@.+)$/;
+
+/** A model id as a provider reports it ("claude-sonnet-5-6-20261201"), matched to its rate. Unknown models price as the most expensive one, so nothing is under-metered. */
 export function rateFor(model: string): { id: ModelId; rate: ModelRate } {
-  const id = (Object.keys(RATE_CARD) as ModelId[]).find((m) => model === m || model.startsWith(`${m}-`) || model.startsWith(`${m}@`));
+  const id = (Object.keys(RATE_CARD) as ModelId[]).find((m) => {
+    if (!model.startsWith(m)) return false;
+    const rest = model.slice(m.length);
+    return rest === "" || (RATE_CARD[m].provider === "anthropic" ? CLAUDE_DATE.test(rest) : /^[-@]/.test(rest));
+  });
   if (id) return { id, rate: RATE_CARD[id] };
   return { id: "claude-fable-5-1", rate: RATE_CARD["claude-fable-5-1"] };
 }

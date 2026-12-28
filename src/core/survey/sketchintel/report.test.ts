@@ -36,7 +36,7 @@ const ANSWER: SketchReadOutput = {
   symbols: SYNTH_DRAWING.symbols.map((s) => ({ image: 0, kind: s.kind, label: s.label, at: s.at })),
   areas: SYNTH_DRAWING.areas.map((a) => ({ image: 0, label: a.label, around: a.around })),
 };
-const record = (): SketchRecord => acceptSketch(ANSWER, ["sketch.jpg"], "claude-sonnet-5-5", new Date("2026-11-24T08:00:00Z"));
+const record = (): SketchRecord => acceptSketch(ANSWER, ["sketch.jpg"], "claude-sonnet-5-6", new Date("2026-11-24T08:00:00Z"));
 const docWith = (sketch: SketchRecord): SurveyDocument => ({ ...emptyDocument(), codes, sketch });
 const report = (crs = LOCAL as typeof LOCAL | null) => {
   const sketch = record();

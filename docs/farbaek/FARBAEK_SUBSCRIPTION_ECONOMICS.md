@@ -29,7 +29,7 @@ Hours of test space and seats are suggestions to decide on. The margins are at f
 
 Guidance only. One "turn" here is a question with some conversation before it and a few paragraphs back (1,500 tokens in, 500 out). Files, pictures, web research, long answers and agent runs cost more, and real use varies widely.
 
-| Plan | Turns a month on GPT-6 Luna | Turns a month on Claude Sonnet 5.5 |
+| Plan | Turns a month on GPT-6 Luna | Turns a month on Claude Sonnet 5.6 |
 | --- | --- | --- |
 | Starter | 941 | 47 |
 | Plus | 13,162 | 658 |
@@ -40,7 +40,7 @@ Guidance only. One "turn" here is a question with some conversation before it an
 ## What this says about $3.99
 
 - The payment fee on a $3.99 charge is $0.76, about a fifth of the price, because 40 cents of it is fixed.
-- Billed monthly, $0.40 a month is left for AI. That is enough for everyday chat on GPT-6 Luna, which a person can pick. Auto answers with Claude Sonnet 5.5 (ADR 0377), and the same money covers far fewer of its turns. It isn't enough for the build agent.
+- Billed monthly, $0.40 a month is left for AI. That is enough for everyday chat on GPT-6 Luna, which a person can pick. Auto answers with Claude Sonnet 5.6 (ADR 0377), and the same money covers far fewer of its turns. It isn't enough for the build agent.
 - Billed once a year, the fixed fee is paid once, and $0.76 a month is left for AI: 1.9 times as much. A yearly Starter is the stronger offer.
 - Starter should say plainly what it is: everyday questions and writing, with a clear monthly allowance. Images, video and the build agent belong to Plus and up, or to top-ups.
 

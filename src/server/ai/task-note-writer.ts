@@ -7,7 +7,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { TaskNoteOutputSchema, type NoteKind, type TaskNoteOutput, type TaskNoteRequest } from "@/core/realityloop/modes";
-import { draftFailure } from "./claude-status";
+import { draftFailure, noteClaudeAnswered } from "./claude-status";
 import type { DraftFailure, ProviderUsage } from "./contract-drafter";
 import { wholeAnswer } from "./whole-answer";
 
@@ -68,11 +68,12 @@ export function createAnthropicTaskNoteWriter(options: { model: string; client?:
           cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
           cacheReadTokens: u.cache_read_input_tokens ?? 0,
         };
+        if (!options.client) noteClaudeAnswered("task_note", options.model);
         const answer = wholeAnswer(message);
         if (!answer.ok) return { ...answer, usage };
         return { ok: true, output: answer.output, usage };
       } catch (error) {
-        return { ok: false, failure: draftFailure(error), usage: null };
+        return { ok: false, failure: draftFailure(error, "task_note", options.model, !options.client), usage: null };
       }
     },
   };

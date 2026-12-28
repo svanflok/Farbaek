@@ -1,6 +1,6 @@
 /**
  * Farbaek AI's intelligence layer for chat (stage 201, ADR 0215; stage 203, ADR 0220; stage 368, ADR 0377). People talk to one
- * assistant, Farbaek AI, and Claude Sonnet 5.5 answers every question, on every plan, unless they pick another model. What the
+ * assistant, Farbaek AI, and Claude Sonnet 5.6 answers every question, on every plan, unless they pick another model. What the
  * question decides is how hard it thinks and how much it may read. Pure: the server supplies what's connected, the plan, which
  * providers are failing right now and what happened earlier in the conversation.
  *

@@ -15,7 +15,7 @@ import type { ActiveRules } from "@/core/trust/workspace-rules";
 import type { WithheldPermissions } from "@/core/workspace/permissions";
 
 const fake = (...parts: string[]) => parts.join("");
-const USAGE = { model: "claude-sonnet-5-5", inputTokens: 4000, outputTokens: 900 };
+const USAGE = { model: "claude-sonnet-5-6", inputTokens: 4000, outputTokens: 900 };
 const REVIEW_ONLY = { mode: "review_only" as const, reason: "No isolated sandbox is connected yet." };
 
 const contract: IntentContract = {
@@ -44,7 +44,7 @@ const GOOD = output([{ path: "src/lib/cart.ts", kind: "edit", edits: [{ find: "q
 
 function fakeProposer(result: ProposalOutcome | Error) {
   const p = {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     maxOutputTokens: 16_000,
     briefs: [] as unknown[],
     async propose(brief: unknown) {
@@ -138,9 +138,9 @@ describe("proposeChange", () => {
     });
     expect((proposer.briefs[0] as { files: { path: string }[] }).files.map((f) => f.path)).toEqual(["src/lib/cart.ts"]);
     expect(calls.map((c) => c.name)).toEqual(["reserve", "create", "settle"]);
-    expect(calls[0]!.input).toMatchObject({ operation: "change_proposal", units: reserveUnits("claude-sonnet-5-5", proposalPromptTokens(proposer.briefs[0] as never), 16_000), grant: { kind: "free", source_key: "free:2026-10" } });
+    expect(calls[0]!.input).toMatchObject({ operation: "change_proposal", units: reserveUnits("claude-sonnet-5-6", proposalPromptTokens(proposer.briefs[0] as never), 16_000), grant: { kind: "free", source_key: "free:2026-10" } });
     // Every plan writes code with Sonnet (routing.test.ts).
-    expect(proposer.model).toBe("claude-sonnet-5-5");
+    expect(proposer.model).toBe("claude-sonnet-5-6");
     const create = calls[1]!.input;
     expect(create.steps.map((s: { event_type: string; actor_kind?: string }) => [s.event_type, s.actor_kind ?? "user"])).toEqual([
       ["propose_plan", "agent"],

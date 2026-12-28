@@ -59,7 +59,7 @@ const PROJECT = "11111111-1111-4111-8111-111111111111";
 /** The synthetic sketch read with certainty and exact numbers, its lot confirmed: the lines round it then have nothing open. */
 const applied = (): SurveyDocument => {
   const drawing = { ...SYNTH_DRAWING, lines: SYNTH_DRAWING.lines.map((l) => ({ ...l, certain: true, points: l.points.map((p) => p.replace(/^0+(?=\d)/, "")) })) };
-  const doc: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
+  const doc: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
   const out = applySketch(doc, interpretDocument(doc, SYNTH_POINTS)!).document;
   const lot = Object.keys(out.provenance).find((k) => k.startsWith("lot:"))!;
   return { ...out, provenance: { ...out.provenance, [lot]: { source: "ai_photo", reviewed: true } } };

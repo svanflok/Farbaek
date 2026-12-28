@@ -41,15 +41,21 @@ export type ProviderFailure =
   /** Anything else, including a rejected server key. */
   | "PROVIDER_ERROR";
 
-/** What a written answer can fail with. The last is Claude's alone: see RETENTION_OFF_WORDS. */
-export type DraftFailure = ProviderFailure | "RETENTION_OFF";
-
 /**
- * Claude refuses some models, Opus 5.6 among them, to an Anthropic account that doesn't keep requests for 30 days (stage 373,
- * ADR 0386). It refuses every time until the account is changed, so nobody is told to try again.
+ * What a written answer can fail with. The last two are Claude's alone (stage 373, ADR 0386): it refuses some models, Opus 5.6 among
+ * them, to an Anthropic account that doesn't keep requests for 30 days. On a workspace's own key that is `RETENTION_OFF`, which they
+ * can put right; on Farbaek's it is `PROVIDER_OFF`. It refuses every time until the account is changed, so nobody is told to try again.
  */
-export const RETENTION_OFF_WORDS =
-  "Claude only offers this model to an Anthropic account with 30-day data retention, so nothing was read or counted, and asking again won't help. If this workspace uses its own Claude key, an owner or admin can turn it on in the Claude Console, under Data retention. If not, it's Farbaek's to put right.";
+export type DraftFailure = ProviderFailure | "RETENTION_OFF" | "PROVIDER_OFF";
+
+/** Said of either. Whether it was counted is left to the caller, which knows whether the refund was recorded. */
+export const OFF_WORDS = {
+  RETENTION_OFF:
+    "Claude only offers this model to an Anthropic account with 30-day data retention, and this workspace's own account doesn't have it on, so nothing was read. Asking again won't help until an owner or admin turns it on in the Claude Console, under Data retention.",
+  PROVIDER_OFF: "Claude won't answer with this model until Farbaek's own account is changed, so nothing was read. That is Farbaek's to put right, and asking again won't help until it is.",
+} as const;
+/** The same, for a caller that says a failure wasn't counted. */
+export const OFF_NOT_COUNTED = { RETENTION_OFF: `${OFF_WORDS.RETENTION_OFF} It wasn't counted.`, PROVIDER_OFF: `${OFF_WORDS.PROVIDER_OFF} It wasn't counted.` } as const;
 
 export type DraftOutcome = { ok: true; draft: ContractDraft; usage: ProviderUsage } | { ok: false; failure: DraftFailure; usage: ProviderUsage | null };
 

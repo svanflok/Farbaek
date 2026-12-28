@@ -14,7 +14,7 @@ const reply = (over: Partial<{ stop: string; model: string }> = {}): GatewayCall
   ok: true,
   message: {
     id: "msg_1",
-    model: over.model ?? "claude-sonnet-5-5",
+    model: over.model ?? "claude-sonnet-5-6",
     content: [
       { type: "thinking", thinking: "", signature: "sig" },
       { type: "tool_use", id: "tu_1", name: "read_file", input: { path: "src/app.ts" } },
@@ -65,14 +65,14 @@ const body = (over: Record<string, unknown> = {}) => ({
 
 describe("a run's cap (ADR 0040)", () => {
   const b = body();
-  const worst = worstStepUnits("claude-sonnet-5-5", approxTokens(JSON.stringify(b.system)) + approxTokens(JSON.stringify(b.tools)) + approxTokens(JSON.stringify(b.messages)), STEP_MAX_OUTPUT_TOKENS);
+  const worst = worstStepUnits("claude-sonnet-5-6", approxTokens(JSON.stringify(b.system)) + approxTokens(JSON.stringify(b.tools)) + approxTokens(JSON.stringify(b.messages)), STEP_MAX_OUTPUT_TOKENS);
 
   const words = approxTokens(JSON.stringify(b.system)) + approxTokens(JSON.stringify(b.tools)) + approxTokens(JSON.stringify(b.messages));
 
   it("stops before a step when not even a short reply fits, without reserving or calling the model", async () => {
     const { deps, calls } = fakeDeps();
     const model = fakeModel(reply());
-    const r = await callModel(deps, model, agent, b, undefined, { remainingUnits: worstStepUnits("claude-sonnet-5-5", words, STEP_MIN_OUTPUT_TOKENS) - 1 });
+    const r = await callModel(deps, model, agent, b, undefined, { remainingUnits: worstStepUnits("claude-sonnet-5-6", words, STEP_MIN_OUTPUT_TOKENS) - 1 });
     expect(r).toMatchObject({ ok: false, status: 402, code: "RUN_CAP_REACHED", message: expect.stringContaining("Nothing more was charged") });
     expect(calls).toEqual([]);
     expect(model.requests).toEqual([]);
@@ -87,7 +87,7 @@ describe("a run's cap (ADR 0040)", () => {
     expect(asked).toBeLessThan(STEP_MAX_OUTPUT_TOKENS);
     expect(asked).toBeGreaterThanOrEqual(STEP_MIN_OUTPUT_TOKENS);
     // The promise holds: even if it writes all it may, the step stays inside the cap.
-    expect(worstStepUnits("claude-sonnet-5-5", words, asked)).toBeLessThanOrEqual(remainingUnits);
+    expect(worstStepUnits("claude-sonnet-5-6", words, asked)).toBeLessThanOrEqual(remainingUnits);
   });
 
   it("keeps the full reply when the cap has room, and when there's no cap", async () => {
@@ -136,19 +136,19 @@ describe("one model step through the gateway", () => {
     const { deps, calls } = fakeDeps();
     const model = fakeModel(reply());
     const r = await callModel(deps, model, agent, body());
-    expect(r).toMatchObject({ ok: true, value: { routedModel: "claude-sonnet-5-5", note: null, usage: { percent: 10 }, message: { stop_reason: "tool_use" } } });
-    expect(model.requests[0]).toMatchObject({ model: "claude-sonnet-5-5", thinking: "medium", maxTokens: 32_000, system: "You are the Farbaek Agent." });
-    expect(calls[0]!.input).toMatchObject({ operation: "model_gateway", taskId: TASK, actor: "user-1", units: stepReserveUnits("claude-sonnet-5-5", body() as never), grant: { kind: "plan" } });
+    expect(r).toMatchObject({ ok: true, value: { routedModel: "claude-sonnet-5-6", note: null, usage: { percent: 10 }, message: { stop_reason: "tool_use" } } });
+    expect(model.requests[0]).toMatchObject({ model: "claude-sonnet-5-6", thinking: "medium", maxTokens: 32_000, system: "You are the Farbaek Agent." });
+    expect(calls[0]!.input).toMatchObject({ operation: "model_gateway", taskId: TASK, actor: "user-1", units: stepReserveUnits("claude-sonnet-5-6", body() as never), grant: { kind: "plan" } });
     expect(calls[1]!.input).toMatchObject({ status: "settled", units: 220, refundReason: null, usage: { cacheWriteTokens: 2_000, cacheReadTokens: 40_000 } });
   });
 
   it("thinks harder on Deep with the same Sonnet, and ignores a model the plan doesn't include (ADR 0377)", async () => {
     const deep = fakeModel(reply());
     await callModel(fakeDeps().deps, deep, agent, body({ effort: "deep" }));
-    expect(deep.requests[0]).toMatchObject({ model: "claude-sonnet-5-5", thinking: "high" });
+    expect(deep.requests[0]).toMatchObject({ model: "claude-sonnet-5-6", thinking: "high" });
     const pinned = fakeModel(reply());
     const r = await callModel(fakeDeps().deps, pinned, agent, body({ pinned: "claude-fable-5-1" }));
-    expect(pinned.requests[0]!.model).toBe("claude-sonnet-5-5");
+    expect(pinned.requests[0]!.model).toBe("claude-sonnet-5-6");
     expect(r).toMatchObject({ ok: true, value: { note: expect.stringMatching(/isn't included/) } });
   });
 
@@ -170,8 +170,8 @@ describe("one model step through the gateway", () => {
 
   it("prices later steps mostly as cache reads", () => {
     const history = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: i % 2 ? [{ type: "text", text: "x".repeat(6_000) }] : "y".repeat(6_000) }));
-    const first = stepReserveUnits("claude-sonnet-5-5", { system: "s", tools: [], messages: history.slice(0, 1) as never });
-    const later = stepReserveUnits("claude-sonnet-5-5", { system: "s", tools: [], messages: history.slice(0, 19) as never });
+    const first = stepReserveUnits("claude-sonnet-5-6", { system: "s", tools: [], messages: history.slice(0, 1) as never });
+    const later = stepReserveUnits("claude-sonnet-5-6", { system: "s", tools: [], messages: history.slice(0, 19) as never });
     // 16,000 reserved output tokens on Sonnet is 1,600 units; 19 turns of history add little when cached.
     expect(first).toBeGreaterThanOrEqual(1_600);
     expect(later - first).toBeLessThan(100);
@@ -204,6 +204,10 @@ describe("one model step through the gateway", () => {
     expect(turnedAway).toMatchObject({ ok: false, code: "AI_UNAVAILABLE", message: expect.stringContaining("Data retention") });
     expect(turnedAway.ok ? "" : turnedAway.message).not.toMatch(/try again/i);
     expect(retention.calls[1]!.input).toMatchObject({ status: "refunded" });
+    const ours = await callModel(fakeDeps().deps, fakeModel({ ok: false, failure: "PROVIDER_OFF" }), agent, body());
+    expect(ours).toMatchObject({ ok: false, code: "AI_UNAVAILABLE", message: expect.stringContaining("Farbaek's to put right") });
+    // Said once, by the part that knows whether it was given back.
+    for (const said of [turnedAway, ours]) expect((said.ok ? "" : said.message).match(/\bcount(ed)?\b/g)).toHaveLength(1);
 
     const busy = fakeDeps();
     expect(await callModel(busy.deps, fakeModel({ ok: false, failure: "PROVIDER_BUSY" }), agent, body())).toMatchObject({ ok: false, status: 503, code: "AI_BUSY", message: expect.stringContaining("didn't count") });
@@ -264,10 +268,10 @@ describe("Tool Definition Pinning (ADR 0133)", () => {
     const free = { billing: { state: "free" } as BillingSnapshot };
     const own = fakeModel(reply());
     await callModel(fakeDeps(free).deps, own, { ...agent, agentId: "run:r1" }, body({ design: true }));
-    expect(own.requests[0]!.model).toBe("claude-sonnet-5-5");
+    expect(own.requests[0]!.model).toBe("claude-sonnet-5-6");
     const paired = fakeModel(reply());
     await callModel(fakeDeps(free).deps, paired, agent, body({ design: true }));
-    expect(paired.requests[0]!.model).toBe("claude-sonnet-5-5");
+    expect(paired.requests[0]!.model).toBe("claude-sonnet-5-6");
   });
 
   it("doesn't pin Farbaek's own cloud runs, which bring Farbaek's tools", async () => {

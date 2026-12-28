@@ -2,6 +2,7 @@
 
 - **Status:** accepted (stage 367, 2026-12-19)
 - **Changes:** for Survey Studio only, ADR 0021 (a model for each step), ADR 0210 and ADR 0372 (the assistant on the fast tier), ADR 0249 and ADR 0310 (sketches and old plans on the strongest model a plan allows). The rest of Farbaek keeps its routing.
+- **Changed by:** ADR 0386. Sonnet is Claude Sonnet 5.6 since stage 373.
 
 ## Context
 

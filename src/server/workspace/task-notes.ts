@@ -10,7 +10,7 @@ import { approxTokens, reserveUnits } from "@/core/billing/rate-card";
 import { pathScope } from "@/core/realityloop/change-proposal";
 import { TaskNoteOutputSchema, acceptTaskNote, noteKindFor, taskNoteRequest, type NoteKind, type TaskMode, type TaskNoteOutput, type TaskNoteView } from "@/core/realityloop/modes";
 import { failureCode } from "@/server/ai/claude-status";
-import { RETENTION_OFF_WORDS } from "@/server/ai/contract-drafter";
+import { OFF_NOT_COUNTED } from "@/server/ai/contract-drafter";
 import { routeModel } from "@/server/ai/routing";
 import { TASK_NOTE_PROMPTS, taskNoteMessage, type TaskNoteWriter } from "@/server/ai/task-note-writer";
 import { refundUsage, reserveUsage, resolvePlan, settleUsage, type AiUsageDeps, type ModelSource } from "./ai-usage";
@@ -31,7 +31,7 @@ const FAILURES = {
   INCOMPLETE: "The note came back incomplete, so it wasn't counted. Try again.",
   PROVIDER_BUSY: "The AI provider is busy, so it wasn't counted. Try again in a minute.",
   PROVIDER_ERROR: "The note didn't finish, so it wasn't counted. Try again.",
-  RETENTION_OFF: RETENTION_OFF_WORDS,
+  ...OFF_NOT_COUNTED,
 } as const;
 
 const TEXT = /\.(m?[jt]sx?|cjs|json|md|mdx|css|scss|html?|py|rb|go|rs|java|kt|swift|php|sql|ya?ml|toml|txt|sh|vue|svelte)$/i;

@@ -2,8 +2,8 @@
  * The models behind Farbaek AI's chat, in one place (stage 203, ADR 0220; changed in stage 368, ADR 0377). Each model sits on a tier of
  * the same ladder the rest of Farbaek uses (fast, standard, strong, frontier):
  *
- *   fast      Claude Sonnet 5.5  $2 in, $10 out per million tokens    GPT-6 Luna      $0.10 and $0.50
- *   standard  Claude Sonnet 5.5  $2 and $10                           GPT-6.1 Sol     $2 and $10 (Terra, $1 and $5, for writing and pictures)
+ *   fast      Claude Sonnet 5.6  $2 in, $10 out per million tokens    GPT-6 Luna      $0.10 and $0.50
+ *   standard  Claude Sonnet 5.6  $2 and $10                           GPT-6.1 Sol     $2 and $10 (Terra, $1 and $5, for writing and pictures)
  *   strong    Claude Opus 5.6    $4 and $20                           GPT-6.1 Sol     thinks harder here
  *   frontier  Claude Fable 5.1   $10 and $50                          GPT-6 Astra     $10 and $50
  *

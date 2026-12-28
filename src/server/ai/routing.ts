@@ -11,7 +11,7 @@ export function routeModel(input: Omit<RouteInput, "overrides">): RouteChoice {
 }
 
 /**
- * The one model Survey Studio asks (stage 367, ADR 0376): the standard tier, Claude Sonnet 5.5, for the assistant, the drafting, the old
+ * The one model Survey Studio asks (stage 367, ADR 0376): the standard tier, Claude Sonnet 5.6, for the assistant, the drafting, the old
  * plans and deeds, the field sketches and the check of a drawn plan against its sketch. The owner's choice of 2026-12-19: never a
  * smaller model for a quick job or a larger one for a hard one, on any plan. A switch of the standard tier in Office Space still applies.
  */

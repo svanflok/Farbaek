@@ -18,7 +18,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { failureCode } from "@/server/ai/claude-status";
-import { RETENTION_OFF_WORDS } from "@/server/ai/contract-drafter";
+import { OFF_NOT_COUNTED } from "@/server/ai/contract-drafter";
 import { routeModel } from "@/server/ai/routing";
 import { checkFeature } from "@/core/billing/entitlements";
 import { approxTokens, reserveUnits } from "@/core/billing/rate-card";
@@ -159,7 +159,7 @@ const DRAFT_FAILURES = {
   INCOMPLETE: "The draft came back incomplete, so it wasn't counted. Try again, or add rules by hand.",
   PROVIDER_BUSY: "The AI provider is busy, so it wasn't counted. Try again in a minute.",
   PROVIDER_ERROR: "The draft didn't finish, so it wasn't counted. Try again, or add rules by hand.",
-  RETENTION_OFF: RETENTION_OFF_WORDS,
+  ...OFF_NOT_COUNTED,
 } as const;
 
 /** Drafts rules from a person's words. Untrusted output, checked here, that only prefills the builder. */

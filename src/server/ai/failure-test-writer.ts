@@ -8,7 +8,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { FailureTestOutputSchema, type FailureTestOutput, type FailureTestRequest } from "@/core/realityloop/failure-futures";
-import { draftFailure } from "./claude-status";
+import { draftFailure, noteClaudeAnswered } from "./claude-status";
 import type { DraftFailure, ProviderUsage } from "./contract-drafter";
 import { wholeAnswer } from "./whole-answer";
 
@@ -64,11 +64,12 @@ export function createAnthropicFailureTestWriter(options: { model: string; clien
           cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
           cacheReadTokens: u.cache_read_input_tokens ?? 0,
         };
+        if (!options.client) noteClaudeAnswered("failure_test", options.model);
         const answer = wholeAnswer(message);
         if (!answer.ok) return { ...answer, usage };
         return { ok: true, output: answer.output, usage };
       } catch (error) {
-        return { ok: false, failure: draftFailure(error), usage: null };
+        return { ok: false, failure: draftFailure(error, "failure_test", options.model, !options.client), usage: null };
       }
     },
   };

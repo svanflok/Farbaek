@@ -37,7 +37,7 @@ const ANSWER: TaskNoteOutput = {
 
 /** A labelled fake writer: it never calls a model. */
 function fakeWriter(result: TaskNoteOutcome) {
-  const w = { model: "claude-sonnet-5-5", maxOutputTokens: 8_000, requests: [] as unknown[], async write(r: unknown) { w.requests.push(r); return result; } };
+  const w = { model: "claude-sonnet-5-6", maxOutputTokens: 8_000, requests: [] as unknown[], async write(r: unknown) { w.requests.push(r); return result; } };
   return w satisfies TaskNoteWriter & { requests: unknown[] };
 }
 
@@ -73,14 +73,14 @@ function fakeDeps(over: { role?: OrgRole; mode?: TaskMode } = {}) {
 }
 
 const input = { orgId: "o1", userId: "u1", taskId: "t1" };
-const usage = { model: "claude-sonnet-5-5", inputTokens: 1_000, outputTokens: 300, cacheWriteTokens: 0, cacheReadTokens: 0 };
+const usage = { model: "claude-sonnet-5-6", inputTokens: 1_000, outputTokens: 300, cacheWriteTokens: 0, cacheReadTokens: 0 };
 
 describe("notes for Learn and Audit tasks (ADR 0131)", () => {
   it("reads the contract's files, meters the call as task_note, and keeps only paths it sent", async () => {
     const f = fakeDeps();
     const w = fakeWriter({ ok: true, output: ANSWER, usage });
     const r = await writeTaskNote(f.deps, { family: "anthropic", create: () => w }, input);
-    expect(r).toEqual({ ok: true, value: { kind: "explanation", noteId: "note-1", model: "claude-sonnet-5-5" } });
+    expect(r).toEqual({ ok: true, value: { kind: "explanation", noteId: "note-1", model: "claude-sonnet-5-6" } });
     expect((w.requests[0] as { files: { path: string }[] }).files.map((x) => x.path)).toEqual(["src/lib/cart.ts"]);
     expect(f.calls.map((c) => c.name)).toEqual(["reserve", "settle", "record"]);
     expect(f.calls[0]!.input).toMatchObject({ operation: "task_note", taskId: "t1" });

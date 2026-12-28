@@ -6,7 +6,7 @@
  */
 import { approxTokens, reserveUnits } from "@/core/billing/rate-card";
 import { failureCode } from "@/server/ai/claude-status";
-import { RETENTION_OFF_WORDS } from "@/server/ai/contract-drafter";
+import { OFF_NOT_COUNTED } from "@/server/ai/contract-drafter";
 import { routeModel } from "@/server/ai/routing";
 import { lensForChange } from "@/core/realityloop/intent-lens";
 import { acceptSuggestion, lensRequest, type LensSuggestionMapping } from "@/core/realityloop/lens-suggestion";
@@ -30,7 +30,7 @@ const FAILURES = {
   INCOMPLETE: "The mapping came back incomplete, so it wasn't counted. Try again.",
   PROVIDER_BUSY: "The AI provider is busy, so it wasn't counted. Try again in a minute.",
   PROVIDER_ERROR: "The AI couldn't finish linking these changes, so it wasn't counted. Try again.",
-  RETENTION_OFF: RETENTION_OFF_WORDS,
+  ...OFF_NOT_COUNTED,
 } as const;
 
 export async function suggestLensMapping(deps: Deps, source: ModelSource<LensMapper>, input: { orgId: string; userId: string; proposalId: string }): Promise<WriteResult<{ mapped: number; hunks: number; model: string }>> {

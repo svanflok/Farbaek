@@ -23,12 +23,14 @@ export interface CanaryRunDeps {
   clock(): number;
 }
 
+const RETENTION_WORDS = "Anthropic refused this model until Farbaek's account has 30-day data retention on. Turn it on in the Claude Console, under Data retention.";
 const FAILURE_WORDS: Record<DraftFailure, string> = {
   REFUSED: "The model declined the request.",
   INCOMPLETE: "The output was cut off or didn't match the proposal shape.",
   PROVIDER_BUSY: "Anthropic was busy or timed out.",
   PROVIDER_ERROR: "The call failed.",
-  RETENTION_OFF: "Anthropic refused this model until Farbaek's account has 30-day data retention on. Turn it on in the Claude Console, under Data retention.",
+  RETENTION_OFF: RETENTION_WORDS,
+  PROVIDER_OFF: RETENTION_WORDS,
 };
 
 /** What a canary would cost at most, at list price: both models, every sample task, full output. */

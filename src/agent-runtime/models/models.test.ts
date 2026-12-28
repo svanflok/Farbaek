@@ -88,7 +88,7 @@ describe("Claude adapter", () => {
     await conversation.send({});
     await conversation.send({ toolResults: [{ id: "toolu_1", content: "file text", isError: false }], text: "note" });
 
-    expect(requests[0]).toMatchObject({ model: "claude-sonnet-5-5", thinking: { type: "adaptive" }, cache_control: { type: "ephemeral" }, tools: [{ name: "read_file", eager_input_streaming: true }] });
+    expect(requests[0]).toMatchObject({ model: "claude-sonnet-5-6", thinking: { type: "adaptive" }, cache_control: { type: "ephemeral" }, tools: [{ name: "read_file", eager_input_streaming: true }] });
     const second = requests[1]!.messages;
     expect(second).toHaveLength(3);
     expect(second[1]).toEqual({ role: "assistant", content: replies[0]!.content });
@@ -133,8 +133,8 @@ describe("Gemini adapter", () => {
 
 describe("Farbaek gateway adapter", () => {
   const reply = (content: unknown[], stop: string) => ({
-    message: { id: "msg_1", model: "claude-sonnet-5-5", content: content as { type: string }[], stop_reason: stop, usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 900 } },
-    routedModel: "claude-sonnet-5-5",
+    message: { id: "msg_1", model: "claude-sonnet-5-6", content: content as { type: string }[], stop_reason: stop, usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 900 } },
+    routedModel: "claude-sonnet-5-6",
     note: null,
     usage: { percent: 12 },
   });
@@ -148,7 +148,7 @@ describe("Farbaek gateway adapter", () => {
     expect(model).toMatchObject({ provider: "farbaek", model: "auto" });
     const conversation = model.begin({ system: "sys", message: "brief", tools });
     const first = await conversation.send({});
-    expect(first).toMatchObject({ stop: "tool_use", model: "claude-sonnet-5-5", usage: { inputTokens: 1000, outputTokens: 20 } });
+    expect(first).toMatchObject({ stop: "tool_use", model: "claude-sonnet-5-6", usage: { inputTokens: 1000, outputTokens: 20 } });
     await conversation.send({ toolResults: [{ id: "toolu_1", content: "file text", isError: false }] });
 
     expect(requests[0]).toMatchObject({ taskId: "t1", effort: "deep", step: "write", system: "sys", tools: [{ name: "read_file", input_schema: tools[0]!.inputSchema }] });

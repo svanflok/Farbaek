@@ -48,9 +48,9 @@ describe("the model registry", () => {
 
   it("keeps picture and video models off the text ladder, and every text model on it", () => {
     for (const m of MODEL_REGISTRY) {
-      // Haiku and Opus 5.5 are kept for the name and price of what they did before, and Sonnet 5, Opus 5 and Opus 4.8 for what Anthropic
+      // Haiku and the other 5.5 models are kept for the name and price of what they did before, and Sonnet 5, Opus 5 and Opus 4.8 for what Anthropic
       // hands them: on no tier (ADR 0377, ADR 0386).
-      if (["claude-haiku-5-5", "claude-sonnet-5", "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8"].includes(m.id)) expect([m.tiers, m.roles]).toEqual([[], []]);
+      if (["claude-haiku-5-5", "claude-sonnet-5-5", "claude-sonnet-5", "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8"].includes(m.id)) expect([m.tiers, m.roles]).toEqual([[], []]);
       else if (m.makes === "text") expect(m.tiers.length, m.id).toBeGreaterThan(0);
       else expect(m.tiers, m.id).toEqual([]);
     }
@@ -109,7 +109,7 @@ describe("when a price was read", () => {
     const due = pricesToCheck(today).map((m) => m.id);
     const undated = MODEL_REGISTRY.filter((m) => m.priceReadOn === null).map((m) => m.id);
     expect(due).toEqual(undated);
-    expect(due).toContain("claude-sonnet-5-5" satisfies ModelId);
+    expect(due).toContain("claude-haiku-5-5" satisfies ModelId);
     // A year on, every price is due.
     expect(pricesToCheck(new Date("2027-11-22T12:00:00Z"))).toHaveLength(MODEL_REGISTRY.length);
   });

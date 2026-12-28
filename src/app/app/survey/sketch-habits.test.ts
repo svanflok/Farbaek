@@ -59,7 +59,7 @@ const PROJECT = "11111111-1111-4111-8111-111111111111";
 /** The fixture's unlabelled line 31 to 32 drawn double, applied as a sketch read puts it on the plan, waiting for the surveyor. */
 const withDouble = (): SurveyDocument => {
   const drawing = { ...SYNTH_DRAWING, lines: SYNTH_DRAWING.lines.map((l) => (l.id === "l3" ? { ...l, style: "double" as const } : l)) };
-  const doc: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
+  const doc: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
   return applySketch(doc, interpretDocument(doc, SYNTH_POINTS)!).document;
 };
 const l3 = (doc: SurveyDocument) => {
@@ -118,7 +118,7 @@ describe("saying a sketch habit", () => {
 
   it("takes a building's wall for x marks, putting the line on the buildings layer, and refuses it for a double line", async () => {
     const drawing = { ...SYNTH_DRAWING, lines: SYNTH_DRAWING.lines.map((l) => (l.id === "l3" ? { ...l, style: "crossed" as const } : l)) };
-    const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
+    const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
     stored.document = applySketch(base, interpretDocument(base, SYNTH_POINTS)!).document;
     const r = await saveSketchHabitAction({ projectId: PROJECT, baseVersion: 3, style: "crossed", code: "P" });
     expect((r as { message: string }).message).toMatch(/^Saved: on your sketches, a line with x marks is a wall of a permanent building \(P\)\. 1 line takes it now\./);
@@ -132,7 +132,7 @@ describe("saying a sketch habit", () => {
     const sq = (pointId: string, de: number, dn: number) => ({ ...SYNTH_POINTS[0]!, id: `00000000-0000-4000-8000-${pointId.padStart(12, "0")}`, pointId, e: SYNTH_POINTS[0]!.e + de, n: SYNTH_POINTS[0]!.n + dn, code: null });
     const pts = [...SYNTH_POINTS, sq("908", 2, 2), sq("909", 5, 2), sq("910", 5, 6), sq("911", 2, 6)];
     const drawing = { ...SYNTH_DRAWING, lines: [...SYNTH_DRAWING.lines, { id: "l99", file: SYNTH_DRAWING.lines[0]!.file, points: ["908", "909", "910", "911"], label: "", style: "crossed" as const, closes: true, certain: true }] };
-    const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
+    const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
     stored.points = pts;
     stored.document = applySketch(base, interpretDocument(base, pts)!).document;
     const id = interpretDocument(base, pts)!.proposals.find((x) => x.kind === "line" && x.from.includes("l99"))!.id;
