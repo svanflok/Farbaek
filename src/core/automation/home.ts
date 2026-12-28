@@ -19,6 +19,8 @@ export interface HomeTask {
   conversationId: string | null;
   /** The task is an agent's work (stage 275): it is shown and changed on the Agents tab, not among the tasks. */
   agent?: boolean;
+  /** For a task that waits on one project (stage 358): its name, null when the project is gone, missing when it wasn't read. */
+  projectName?: string | null;
 }
 
 /** Where a task is shown and changed: an agent's work is on the Agents tab. */
@@ -54,6 +56,8 @@ export interface HomeRow {
   line: string;
   /** The page that lists it. */
   href: string;
+  /** It waits for something to happen (stage 358) and has no time of its own: said as waiting, never as scheduled. */
+  waits?: true;
 }
 
 /** The newest finished run among the person's tasks: what Farbaek last did by itself. */
@@ -150,11 +154,11 @@ export function scheduledOnHome(tasks: readonly HomeTask[], runs: readonly HomeR
   // Soonest first, so one that is running or due leads; one with no time that can be read goes last.
   const next = live.filter((t) => t.state === "active").sort((a, b) => (Number.isNaN(time(a.nextRunAt)) ? Infinity : time(a.nextRunAt)) - (Number.isNaN(time(b.nextRunAt)) ? Infinity : time(b.nextRunAt)));
   const paused = live.filter((t) => t.state === "paused" && !stopped.includes(t));
-  const sentence = (t: HomeTask) => (t.schedule ? describeSchedule(t.schedule) : "Its schedule couldn't be read.");
+  const sentence = (t: HomeTask) => (t.schedule ? describeSchedule(t.schedule, t.projectName) : "Its schedule couldn't be read.");
   const all: HomeRow[] = [
     // What Farbaek stopped comes first: it is the one thing here that wants the person.
     ...stopped.map((t): HomeRow => ({ id: t.id, title: t.title, kind: "stopped", when: null, nextRunAt: null, line: stoppedReason(t.stateReason!), href: hrefOf(t) })),
-    ...next.map((t): HomeRow => ({ id: t.id, title: t.title, kind: "next", when: whenOf(t), nextRunAt: whenOf(t) === "later" ? t.nextRunAt : null, line: sentence(t), href: hrefOf(t) })),
+    ...next.map((t): HomeRow => ({ id: t.id, title: t.title, kind: "next", when: whenOf(t), nextRunAt: whenOf(t) === "later" ? t.nextRunAt : null, line: sentence(t), href: hrefOf(t), ...(t.schedule?.repeat.kind === "event" ? { waits: true as const } : {}) })),
     ...paused.map((t): HomeRow => ({ id: t.id, title: t.title, kind: "paused", when: null, nextRunAt: null, line: sentence(t), href: hrefOf(t) })),
   ];
   return {

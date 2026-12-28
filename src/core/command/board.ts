@@ -186,7 +186,7 @@ export function buildBoard({ lanes, waitingOnOthers = [], changes, scheduled, wo
   const waiting: BoardItem[] = [
     ...rows
       .filter((r) => r.kind === "next" && r.when !== "running" && r.when !== "due")
-      .map((r): BoardItem => ({ id: `${kindOf(r.href)}:${r.id}`, kind: kindOf(r.href), title: r.title, line: r.line, status: "pending", label: "Scheduled", href: r.href, action: "See it", at: r.nextRunAt, when: r.nextRunAt ? "next" : null })),
+      .map((r): BoardItem => ({ id: `${kindOf(r.href)}:${r.id}`, kind: kindOf(r.href), title: r.title, line: r.line, status: "pending", label: r.waits ? "Waiting" : "Scheduled", href: r.href, action: "See it", at: r.nextRunAt, when: r.nextRunAt ? "next" : null })),
     ...rows
       .filter((r) => r.kind === "paused")
       .map((r): BoardItem => ({ id: `${kindOf(r.href)}:${r.id}`, kind: kindOf(r.href), title: r.title, line: r.line, status: "paused", label: "Paused", href: r.href, action: "See it", at: null, when: null })),

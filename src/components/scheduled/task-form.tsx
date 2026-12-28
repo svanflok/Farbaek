@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { saveAgentAction, saveScheduledTaskAction, type ScheduledState } from "@/app/app/scheduled/actions";
 import { AGENT_LIMITS_TEXT, runsIn30Days, suggestedRunsLimit } from "@/core/automation/agents";
-import { clock, describeSchedule, isTimeZone, nextRun, wallClock, type Repeat, type Schedule, type ScheduleEnd } from "@/core/automation/schedule";
+import { EVENT_CHOICES, EVENT_GAPS, EVENT_KINDS, eventFromWords, eventGapFor, gapChoice, type EventGap, type EventKind } from "@/core/automation/events";
+import { waitWords } from "@/core/automation/links";
+import { clock, describeSchedule, isTimeZone, nextTime, wallClock, type Repeat, type Schedule, type ScheduleEnd } from "@/core/automation/schedule";
 import { DEFAULT_OPTIONS, TASK_LIMITS, scheduleProblem, type ScheduledLimit, type TaskOptions } from "@/core/automation/tasks";
 import { scheduleFromWords } from "@/core/automation/words";
 import { buttonClasses } from "@/components/ui/button";
@@ -30,6 +32,8 @@ const KINDS: [Kind, string][] = [
   ["monthly", "Once a month"],
   ["hourly", "Every hour"],
   ["once", "Once"],
+  // No time at all (stage 358): listed only where a task can wait, and never for an agent, which keeps times.
+  ["event", "When something happens"],
 ];
 const FIRST_REPEAT: Repeat = { kind: "daily", time: "09:00" };
 const NEVER: ScheduleEnd = { kind: "never" };
@@ -112,6 +116,9 @@ export interface AgentFormStart {
  *
  * With `agent` it is an agent's form (stage 275, ADR 0282): the instruction is its goal, its name is asked for up front, and it has
  * a limit on its runs and a choice about memory. Everything about when is the same.
+ *
+ * With `events` a task can wait for something to happen in place of a time (stage 358, ADR 0360): a build finishing, a task
+ * verified, a site published, in one of `projects` or any. It is read from the person's words too ("when a build finishes").
  */
 export function TaskForm({
   start,
@@ -122,6 +129,8 @@ export function TaskForm({
   disabledReason,
   serverNow,
   focusFirst = false,
+  events = false,
+  projects = [],
   onDone,
 }: {
   start?: TaskFormStart;
@@ -134,6 +143,10 @@ export function TaskForm({
   serverNow: number;
   /** Puts the cursor in the instruction when the form appears: a starting point was just chosen. */
   focusFirst?: boolean;
+  /** Whether a task may wait for something to happen: the server says so, and checks again when it is saved. */
+  events?: boolean;
+  /** The workspace's projects, for a task that waits on one. */
+  projects?: { id: string; name: string }[];
   onDone?: () => void;
 }) {
   const router = useRouter();
@@ -149,7 +162,9 @@ export function TaskForm({
   const [end, setEnd] = useState<ScheduleEnd>(first?.end ?? NEVER);
   const [options, setOptions] = useState<TaskOptions>(start?.options ?? DEFAULT_OPTIONS);
   // The time of day last chosen, kept while "Every hour" has none, so switching back doesn't lose it.
-  const [lastTime, setLastTime] = useState(fallback.kind === "hourly" ? "09:00" : fallback.time);
+  const [lastTime, setLastTime] = useState("time" in fallback ? fallback.time : "09:00");
+  // A task that waits is a task's alone, and only where the server can start one.
+  const waiting = events && !agent;
   // Once the person sets the schedule themselves, their words no longer move it. A task being changed is theirs already.
   const [touched, setTouched] = useState(Boolean(start));
   const [fromWords, setFromWords] = useState<{ timeAssumed: boolean; hourAssumed: boolean } | null>(carriedRead ? { timeAssumed: carriedRead.timeAssumed, hourAssumed: carriedRead.hourAssumed } : null);
@@ -166,7 +181,7 @@ export function TaskForm({
 
   // A task keeps the zone it was made in; a new one takes the browser's.
   const timeZone = first && start ? first.timeZone : zone;
-  const schedule: Schedule = useMemo(() => ({ repeat, timeZone, end: repeat.kind === "once" ? NEVER : end }), [repeat, timeZone, end]);
+  const schedule: Schedule = useMemo(() => ({ repeat, timeZone, end: repeat.kind === "once" || repeat.kind === "event" ? NEVER : end }), [repeat, timeZone, end]);
   // The clock moves while the page is open: what is said about "next" and "already passed" is as of now, to the minute.
   const nowMs = Math.floor(useNow(serverNow) / 60_000) * 60_000;
   const now = useMemo(() => new Date(nowMs), [nowMs]);
@@ -182,12 +197,14 @@ export function TaskForm({
     setResult({ status: "idle" });
     if (touched) return;
     const read = scheduleFromWords(text, new Date(), zone);
-    setRepeat(read ? read.schedule.repeat : fallback);
-    setFromWords(read ? { timeAssumed: read.timeAssumed, hourAssumed: read.hourAssumed } : null);
+    // Words that say a time are read as one. Failing that, words that say what to wait for: "when a build finishes".
+    const on = !read && waiting ? eventFromWords(text) : null;
+    setRepeat(read ? read.schedule.repeat : on ? { kind: "event", on, projectId: null, gap: eventGapFor(limit) } : fallback);
+    setFromWords(read ? { timeAssumed: read.timeAssumed, hourAssumed: read.hourAssumed } : on ? { timeAssumed: false, hourAssumed: false } : null);
   };
   const set = (next: Repeat) => {
     setRepeat(next);
-    if (next.kind !== "hourly") setLastTime(next.time);
+    if ("time" in next) setLastTime(next.time);
     setTouched(true);
     setFromWords(null);
     setLastDayPressed(false);
@@ -196,6 +213,7 @@ export function TaskForm({
   const setKind = (kind: Kind) => {
     const today = wallClock(timeZone, now);
     if (kind === "hourly") return set({ kind, minute: 0 });
+    if (kind === "event") return set({ kind, on: "build_finished", projectId: null, gap: eventGapFor(limit) });
     if (kind === "once") return set({ kind, date: dayIn(timeZone, new Date(now.getTime() + 86_400_000)), time: lastTime });
     if (kind === "weekly") return set({ kind, days: [new Date(Date.UTC(today.y, today.m - 1, today.d)).getUTCDay()], time: lastTime });
     if (kind === "monthly") return set({ kind, day: today.d, time: lastTime });
@@ -204,7 +222,10 @@ export function TaskForm({
 
   // What the server will check again: said here first, so Save is never a surprise.
   const problem = instruction.trim() ? scheduleProblem(schedule, limit, now, start?.runsFinished ?? 0) : null;
-  const next = problem ? null : nextRun(schedule, now, start?.runsFinished ?? 0);
+  const upcoming = problem ? null : nextTime(schedule, now, start?.runsFinished ?? 0);
+  // A task that waits has no next time to say.
+  const next = upcoming instanceof Date ? upcoming : null;
+  const projectName = repeat.kind === "event" && repeat.projectId ? (projects.find((p) => p.id === repeat.projectId)?.name ?? null) : null;
   const off = disabledReason ?? (agent && !title.trim() ? "Give it a name first." : !instruction.trim() ? (agent ? "Say what it should work toward first." : "Say what Farbaek should do first.") : problem);
   const runsLimit = limitSet ?? suggestedRunsLimit(schedule);
   const due = runsIn30Days(repeat);
@@ -239,7 +260,7 @@ export function TaskForm({
   // The folded choices in a sentence, so what is set is read without opening them.
   const choices = `${!agent && title.trim() ? "Named. " : ""}${options.effort === "quick" ? "Quick" : options.effort === "thorough" ? "Thorough" : "Balanced"} thought, ${options.web ? "checks the web when needed" : "no web"}, ${options.notify ? "tells you when it has run" : "doesn't tell you when it has run"}${agent ? (useMemory ? ", uses what you asked Farbaek to remember" : ", doesn't use what you asked Farbaek to remember") : ""}.`;
   const readNote = fromWords
-    ? ` Read from your words${fromWords.timeAssumed ? ", with a usual time since you gave none" : fromWords.hourAssumed && repeat.kind !== "hourly" ? `, taking the hour as ${clock(repeat.time)}` : ""}. Change it above if it isn't what you meant.`
+    ? ` Read from your words${fromWords.timeAssumed ? ", with a usual time since you gave none" : fromWords.hourAssumed && "time" in repeat ? `, taking the hour as ${clock(repeat.time)}` : ""}. Change it above if it isn't what you meant.`
     : "";
   return (
     <div className="grid gap-4">
@@ -284,7 +305,7 @@ export function TaskForm({
           <label className="grid content-start gap-1.5">
             <span className="text-sm text-ink-2">How often</span>
             <select value={repeat.kind} onChange={(e) => setKind(e.target.value as Kind)} className={inputClasses()}>
-              {KINDS.map(([k, label]) => (
+              {KINDS.filter(([k]) => k !== "event" || waiting || repeat.kind === "event").map(([k, label]) => (
                 <option key={k} value={k} disabled={k === "hourly" && !limit.hourly}>
                   {label}
                   {k === "hourly" && !limit.hourly ? " (larger plans)" : ""}
@@ -294,6 +315,17 @@ export function TaskForm({
           </label>
           {repeat.kind === "hourly" ? (
             <NumberField label="Minutes past the hour" value={repeat.minute} min={0} max={59} onChange={(minute) => set({ kind: "hourly", minute })} />
+          ) : repeat.kind === "event" ? (
+            <label className="grid content-start gap-1.5">
+              <span className="text-sm text-ink-2">What happens</span>
+              <select value={repeat.on} onChange={(e) => set({ ...repeat, on: e.target.value as EventKind })} className={inputClasses()}>
+                {EVENT_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {EVENT_CHOICES[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
           ) : (
             <label className="grid content-start gap-1.5">
               <span className="text-sm text-ink-2">Time</span>
@@ -331,7 +363,34 @@ export function TaskForm({
           </div>
         ) : null}
         {repeat.kind === "monthly" ? <NumberField label="Day of the month" value={repeat.day} min={1} max={31} onChange={(day) => set({ ...repeat, day })} className="sm:max-w-56" /> : null}
-        {repeat.kind === "once" ? (
+        {repeat.kind === "event" ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid content-start gap-1.5">
+              <span className="text-sm text-ink-2">In which project</span>
+              <select value={repeat.projectId ?? ""} onChange={(e) => set({ ...repeat, projectId: e.target.value || null })} className={inputClasses()}>
+                <option value="">Any project</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+                {/* The one it was saved with, when that project has gone since: still the choice shown, and said for what it is. */}
+                {repeat.projectId && !projects.some((p) => p.id === repeat.projectId) ? <option value={repeat.projectId}>A project that isn&apos;t here any more</option> : null}
+              </select>
+            </label>
+            <label className="grid content-start gap-1.5">
+              <span className="text-sm text-ink-2">At most</span>
+              <select value={repeat.gap} onChange={(e) => set({ ...repeat, gap: Number(e.target.value) as EventGap })} className={inputClasses()}>
+                {EVENT_GAPS.map((g) => (
+                  <option key={g} value={g} disabled={g < 1440 && !limit.hourly}>
+                    {gapChoice(g)}
+                    {g < 1440 && !limit.hourly ? " (larger plans)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        ) : repeat.kind === "once" ? (
           <label className="grid gap-1.5 sm:max-w-56">
             <span className="text-sm text-ink-2">Date</span>
             <input type="date" value={repeat.date} min={inBrowser ? dayIn(timeZone, now) : undefined} onChange={(e) => e.target.value && set({ ...repeat, date: e.target.value })} className={inputClasses()} />
@@ -365,10 +424,12 @@ export function TaskForm({
           </div>
         )}
         <p className="text-sm text-ink-2">
-          <span className="font-medium text-ink">{describeSchedule(schedule)}</span>
+          <span className="font-medium text-ink">{describeSchedule(schedule, projectName)}</span>
           {readNote}
           {start?.state === "paused" ? (
             " It stays paused until you resume it."
+          ) : repeat.kind === "event" ? (
+            ` A run starts within a few minutes of that happening. It is told what happened by name (the project, the task, the site's address) and reads none of the project's files. If it happens again within ${waitWords(repeat.gap * 60)}, nothing starts.`
           ) : next && inBrowser ? (
             <>
               {" "}

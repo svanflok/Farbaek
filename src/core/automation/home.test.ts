@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { nextRun, type Schedule } from "./schedule";
+import { nextRun, type Schedule, type TimedSchedule } from "./schedule";
 import { BY_FARBAEK, HOME_ROWS, endedRuns, scheduledOnHome, stoppedReason, type HomeRun, type HomeTask } from "./home";
 import { PAUSE_AFTER_FAILURES, SCHEDULED_LIMITS, UNREADABLE_SCHEDULE, planProblem, settle } from "./tasks";
 
 const NOW = new Date("2026-11-25T12:00:00Z");
-const DAILY: Schedule = { repeat: { kind: "daily", time: "08:00" }, timeZone: "UTC", end: { kind: "never" } };
+const DAILY: TimedSchedule = { repeat: { kind: "daily", time: "08:00" }, timeZone: "UTC", end: { kind: "never" } };
 const HOURLY: Schedule = { repeat: { kind: "hourly", minute: 0 }, timeZone: "UTC", end: { kind: "never" } };
 const task = (id: string, more: Partial<HomeTask> = {}): HomeTask => ({
   id,
@@ -135,6 +135,22 @@ describe("scheduled work on Home", () => {
 
   it("says a schedule that no longer reads couldn't be read, and never guesses one", () => {
     expect(scheduledOnHome([task("a", { schedule: null })], [], NOW)!.rows[0]!.line).toBe("Its schedule couldn't be read.");
+  });
+
+  it("lists a task that waits for something to happen after the ones with a time, with what it waits for and no next run", () => {
+    const WAITING: Schedule = { repeat: { kind: "event", on: "build_finished", projectId: "88888888-8888-4888-8888-888888888888", gap: 15 }, timeZone: "UTC", end: { kind: "never" } };
+    const home = scheduledOnHome([task("w", { schedule: WAITING, nextRunAt: null, projectName: "Shop" }), task("a")], [], NOW)!;
+    expect(home.rows.map((r) => r.id)).toEqual(["a", "w"]);
+    expect(home.rows[1]).toEqual({ id: "w", title: "Task w", kind: "next", when: null, nextRunAt: null, line: "When a build finishes in Shop, at most once every 15 minutes.", href: "/app/scheduled", waits: true });
+    // A task that keeps a time carries no such mark.
+    expect(home.rows[0]).not.toHaveProperty("waits");
+    // A project whose name couldn't be read, or that is gone, is never guessed.
+    expect(scheduledOnHome([task("w", { schedule: WAITING, nextRunAt: null, projectName: null })], [], NOW)!.rows[0]!.line).toBe("When a build finishes in one project, at most once every 15 minutes.");
+    // Once the thing has happened its run is due, then running, as any task's is.
+    const due = scheduledOnHome([task("w", { schedule: WAITING, nextRunAt: "2026-11-25T11:59:00Z", projectName: "Shop" })], [], NOW)!;
+    expect(due.rows[0]).toMatchObject({ when: "due", nextRunAt: null });
+    const going = scheduledOnHome([task("w", { schedule: WAITING, nextRunAt: "2026-11-25T11:59:00Z", projectName: "Shop" })], [run("w", "2026-11-25T11:59:00Z", "running")], NOW)!;
+    expect(going.rows[0]).toMatchObject({ when: "running" });
   });
 });
 

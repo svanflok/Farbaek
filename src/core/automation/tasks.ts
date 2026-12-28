@@ -2,10 +2,14 @@
  * Scheduled tasks (stage 271, ADR 0278): what a person saves, what each plan allows, and the runner's rules for a run that doesn't
  * finish. A task is an instruction and a schedule; each run is one Chat turn made on the server as that person. The rules here are
  * shared by the screen, the server's actions and the runner, and no model is involved in any of them.
+ *
+ * A task may wait for something to happen in place of a time (stage 358, ADR 0360). Its runs are made as a run started by hand is:
+ * apart from the schedule, never counted as one of its own.
  */
 import { z } from "zod";
 import type { PlanId } from "../billing/catalog";
-import { nextRun, scheduleSchema, shortestGapMinutes, type Schedule } from "./schedule";
+import { EVENT_HAPPENED, type EventKind, type EventRepeat } from "./events";
+import { nextTime, scheduleSchema, shortestGapMinutes, type Schedule, type TimedRepeat, type Waits } from "./schedule";
 
 export const TASK_LIMITS = { title: 80, instruction: 4000 } as const;
 
@@ -49,7 +53,7 @@ export function titleFor(instruction: string): string {
 export interface ScheduledLimit {
   /** Tasks that may be active at once, for one person in a workspace. */
   active: number;
-  /** Whether a task may run every hour; otherwise once a day at most. */
+  /** Whether a task may run every hour, or start more than once a day when something happens; otherwise once a day at most. */
   hourly: boolean;
 }
 
@@ -75,8 +79,12 @@ export const SCHEDULED_LIMITS: Record<PlanId, ScheduledLimit> = {
 
 /** Why a schedule can't be saved on a plan, or null when it can. */
 export function scheduleProblem(schedule: Schedule, limit: ScheduledLimit, now: Date, runsFinished = 0): string | null {
-  if (!limit.hourly && shortestGapMinutes(schedule.repeat) < 1440) return "Your plan runs a task once a day at most. Choose a daily, weekly or monthly schedule, or a larger plan for hourly tasks.";
-  if (nextRun(schedule, now, runsFinished) === null) return schedule.repeat.kind === "once" ? "That time has already passed. Choose a time ahead." : "That schedule has no run left: its end has already passed.";
+  if (!limit.hourly && shortestGapMinutes(schedule.repeat) < 1440) {
+    return schedule.repeat.kind === "event"
+      ? "Your plan starts a task once a day at most. Choose once a day, or a larger plan for a shorter wait."
+      : "Your plan runs a task once a day at most. Choose a daily, weekly or monthly schedule, or a larger plan for hourly tasks.";
+  }
+  if (nextTime(schedule, now, runsFinished) === null) return schedule.repeat.kind === "once" ? "That time has already passed. Choose a time ahead." : "That schedule has no run left: its end has already passed.";
   return null;
 }
 
@@ -86,6 +94,8 @@ export function scheduleProblem(schedule: Schedule, limit: ScheduledLimit, now: 
  */
 export const WORKSPACE_PAUSED = 423;
 export const WORKSPACE_PAUSED_MESSAGE = "An owner or admin paused agents in this workspace, so this didn't run. It runs again at its next time once they resume them on the Problems and pause page.";
+/** The same for a task that waits for something to happen, which has no next time. */
+export const WAITING_PAUSED_MESSAGE = "An owner or admin paused agents in this workspace, so this didn't run. Once they resume them on the Problems and pause page, it runs the next time what it waits for happens.";
 
 /** Tries at one due time: the first, then two more, 2 and 10 minutes later, for failures that may pass (a provider down, a timeout). */
 export const RETRY_AFTER_MINUTES = [2, 10] as const;
@@ -146,8 +156,8 @@ export interface Settled {
   detail: string | null;
   /** When to try this due time again, or null when it's finished. */
   retryAt: Date | null;
-  /** The task's next due time once this one is finished, or null when its schedule has ended. */
-  nextRunAt: Date | null;
+  /** The task's next due time once this one is finished, `WAITS` for a task that starts when something happens, or null when its schedule has ended. */
+  nextRunAt: Date | Waits | null;
   /** Set when Farbaek pauses the task itself. */
   pauseReason: string | null;
   /** Due times in a row that didn't finish, after this one. */
@@ -165,7 +175,7 @@ export function settle(outcome: RunOutcome, task: { schedule: Schedule; attempt:
   }
   const status = outcome.kind === "done" ? "done" : outcome.kind === "skipped" ? "skipped" : "failed";
   const detail = outcome.kind === "done" ? null : outcome.kind === "retry" ? `${outcome.detail} Tried ${task.attempt} times.` : outcome.detail;
-  const nextRunAt = nextRun(task.schedule, now, task.manual ? task.runsFinished : task.runsFinished + 1);
+  const nextRunAt = nextTime(task.schedule, now, task.manual ? task.runsFinished : task.runsFinished + 1);
   const blameless = outcome.kind === "skipped" && outcome.blameless === true;
   const failures = status === "done" ? 0 : blameless ? task.failuresInRow : task.failuresInRow + 1;
   const pauseReason = nextRunAt !== null && !blameless && failures >= PAUSE_AFTER_FAILURES ? `${BY_FARBAEK}its last ${failures} runs didn't finish. The latest: ${detail ?? "no reason was recorded."}`.slice(0, 300) : null;
@@ -180,17 +190,47 @@ export function settle(outcome: RunOutcome, task: { schedule: Schedule; attempt:
 export const RUN_NOTE =
   "This message is a task the person scheduled in Farbaek, and it is due now. Farbaek runs it by itself at the times they set, so the scheduling is already done: don't offer to schedule or remind, don't say you will do it later, and don't say you can't set reminders. Do what it asks now and give the result itself. If it asks to be reminded of something, this is the reminder: say it plainly, in a sentence or two.";
 
+/**
+ * What a run is told in place of `RUN_NOTE` when the task waits for something to happen and that started it (stage 358). The
+ * instruction is the person's words as they wrote them, condition and all ("when a build finishes, write an update for my
+ * customers"): without this, the model reads them as a request to start watching, and answers that it will, or that it can't.
+ */
+export function eventRunNote(on: EventKind): string {
+  return `This message is a task the person set up in Farbaek to start by itself when something happens in their workspace, and it has just happened: ${EVENT_HAPPENED[on]}. The waiting is already done: don't offer to set it up or to watch for it, don't say you will do it when that happens, and don't say you can't know when it does. Do what the task asks now and give the result itself. You are told what happened by name only, and you have not read the project's files or the site: say so plainly if the task needs more than that, and don't make up what a build changed.`;
+}
+
+/**
+ * What a run of a task that waits is told when nothing happened to start it: its owner pressed Run now to try it, or another app
+ * called its link and sent nothing. There is nothing to report on, and the run must not make something up.
+ */
+export const WAITING_RUN_NOTE =
+  "This message is a task the person set up in Farbaek to start by itself when something happens in their workspace. This run was not started by that: the person started it by hand, or another app did, so nothing has happened that you could be told about. Don't offer to set it up or to watch for it, and don't invent a build, a task or a site. Do what the task asks as far as that can be done without knowing what happened, and say in one plain line that nothing had happened to start this run, so there was nothing new to report on.";
+
+/** What a run of a task that waits is told when another app called its link and sent something: that is what there is to work on. */
+export const WAITING_LINK_NOTE =
+  "This message is a task the person set up in Farbaek to start by itself when something happens in their workspace. This run was not started by that: another app started it through the task's own link, and sent something with it. Do what the task asks now with what was sent, and give the result itself. Don't offer to set it up or to watch for anything, and don't invent a build, a task or a site: nothing has happened in the workspace that you could be told about.";
+
 /** Whether a due time is too old to run: the server was down past it. */
 export function tooLate(dueAt: Date, now: Date): boolean {
   return now.getTime() - dueAt.getTime() > MAX_LATE_MINUTES * 60_000;
 }
 
 /** Starting points, in a person's own words, each with the schedule it opens the form on. */
-export const EXAMPLES: { title: string; instruction: string; repeat: Schedule["repeat"] }[] = [
+export const EXAMPLES: { title: string; instruction: string; repeat: TimedRepeat }[] = [
   { title: "Morning news on what I follow", instruction: "Research the latest news on the topics I care about and give me a short summary with sources.", repeat: { kind: "daily", time: "08:00" } },
   { title: "Weekly look at my field", instruction: "Find what changed in my industry this week: announcements, launches and anything I should act on. Keep it to one page, with sources.", repeat: { kind: "weekly", days: [1], time: "09:00" } },
   { title: "Watch a topic", instruction: "Check for new developments on a topic I name, and tell me only what is new since last time, with sources.", repeat: { kind: "daily", time: "18:00" } },
   { title: "Friday review", instruction: "Help me review my week: ask what I finished, what slipped and what matters next week, then write it up.", repeat: { kind: "weekly", days: [5], time: "16:00" } },
   { title: "Learn a little every day", instruction: "Teach me one useful idea on a subject I choose, in five minutes of reading, with one question to check I understood.", repeat: { kind: "weekdays", time: "07:30" } },
   { title: "Month-end checklist", instruction: "Remind me of my month-end tasks and ask which are done.", repeat: { kind: "monthly", day: 31, time: "09:00" } },
+];
+
+/**
+ * Starting points for a task that waits for something to happen (stage 358). Each asks only for what such a run can do: it is told
+ * what happened by name (the project, the task, the site's address), and has read nothing of the project. `gap` here is the
+ * longest; the form opens on the shortest the person's plan allows.
+ */
+export const EVENT_EXAMPLES: { title: string; instruction: string; repeat: EventRepeat }[] = [
+  { title: "A post when my site goes live", instruction: "When my site is published, write a short post I can share to announce it, with its address.", repeat: { kind: "event", on: "site_published", projectId: null, gap: 1440 } },
+  { title: "An update after each build", instruction: "When a build finishes, write a short update I can send to my customers about what was built, in plain words.", repeat: { kind: "event", on: "build_finished", projectId: null, gap: 1440 } },
 ];

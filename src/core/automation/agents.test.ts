@@ -18,6 +18,10 @@ describe("an agent's limit", () => {
     expect(runsIn30Days({ kind: "weekly", days: [1], time: "09:00" })).toBe(5);
     expect(runsIn30Days({ kind: "weekly", days: [0, 1, 2, 3, 4, 5, 6], time: "09:00" })).toBe(30);
     expect(runsIn30Days({ kind: "monthly", day: 28, time: "09:00" })).toBe(2);
+    // A schedule that waits (stage 358) is no agent's, but it is counted all the same: once per wait at the very most.
+    expect(runsIn30Days({ kind: "event", on: "build_finished", projectId: null, gap: 15 })).toBe(2880);
+    expect(runsIn30Days({ kind: "event", on: "build_finished", projectId: null, gap: 60 })).toBe(720);
+    expect(runsIn30Days({ kind: "event", on: "site_published", projectId: null, gap: 1440 })).toBe(30);
   });
 
   it("starts a new agent on what its schedule needs and a few runs by hand, never above the most allowed", () => {

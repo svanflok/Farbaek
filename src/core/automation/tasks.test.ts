@@ -3,8 +3,9 @@
  * allows when a task is saved and again when it runs, and a task's name from its words.
  */
 import { describe, expect, it } from "vitest";
-import type { Schedule } from "./schedule";
-import { EXAMPLES, SCHEDULED_LIMITS, outcomeOfRefusal, planProblem, scheduleProblem, settle, taskInputSchema, titleFor } from "./tasks";
+import { EVENT_HAPPENED, EVENT_KINDS, eventFromWords } from "./events";
+import { WAITS, type Schedule } from "./schedule";
+import { EVENT_EXAMPLES, EXAMPLES, RUN_NOTE, SCHEDULED_LIMITS, WAITING_RUN_NOTE, eventRunNote, outcomeOfRefusal, planProblem, scheduleProblem, settle, taskInputSchema, titleFor } from "./tasks";
 import { scheduleFromWords } from "./words";
 
 const NOW = new Date("2026-11-25T03:31:00Z");
@@ -86,5 +87,78 @@ describe("a task's name and its starting points", () => {
       // Their words name no time of their own, so the form keeps the schedule shown on the card.
       expect(scheduleFromWords(e.instruction, NOW, "Asia/Colombo"), e.title).toBeNull();
     }
+  });
+});
+
+describe("a task that waits for something to happen (stage 358)", () => {
+  const waits = (gap: 15 | 60 | 1440 = 15): Schedule => ({ repeat: { kind: "event", on: "build_finished", projectId: null, gap }, timeZone: "Asia/Colombo", end: { kind: "never" } });
+  const done = { kind: "done", conversationId: "c", messageId: "m" } as const;
+
+  it("is held to the plan by its wait, and has no time that could have passed", () => {
+    expect(scheduleProblem(waits(15), { active: 10, hourly: true }, NOW)).toBeNull();
+    expect(scheduleProblem(waits(1440), { active: 1, hourly: false }, NOW)).toBeNull();
+    expect(scheduleProblem(waits(15), { active: 1, hourly: false }, NOW)).toBe("Your plan starts a task once a day at most. Choose once a day, or a larger plan for a shorter wait.");
+    expect(scheduleProblem(waits(60), { active: 1, hourly: false }, NOW)).toMatch(/once a day at most/);
+    // However many times it has run: it has no end to reach.
+    expect(scheduleProblem(waits(15), { active: 10, hourly: true }, NOW, 10_000)).toBeNull();
+    // And again when it runs, on a plan that has changed since it was saved.
+    expect(planProblem(waits(60), { active: 5, hourly: false }, 1)).toMatch(/once a day at most/);
+    expect(planProblem(waits(1440), { active: 5, hourly: false }, 1)).toBeNull();
+    expect(planProblem(waits(1440), { active: 1, hourly: false }, 2)).toMatch(/keeps 1 scheduled task active/);
+  });
+
+  it("goes back to waiting after a run, however it ended and whoever started it", () => {
+    const w = { ...at, schedule: waits(), manual: true };
+    expect(settle(done, w, NOW)).toEqual({ status: "done", detail: null, retryAt: null, nextRunAt: WAITS, pauseReason: null, failuresInRow: 0 });
+    expect(settle({ kind: "skipped", detail: "No." }, w, NOW).nextRunAt).toBe(WAITS);
+    expect(settle({ kind: "failed", detail: "It broke." }, w, NOW).nextRunAt).toBe(WAITS);
+    expect(settle(done, { ...w, manual: false, runsFinished: 400 }, NOW).nextRunAt).toBe(WAITS);
+    // A try that may pass is tried again at the same due time, as any task's is.
+    expect(settle({ kind: "retry", detail: "Later." }, w, NOW)).toMatchObject({ status: "failed", retryAt: new Date("2026-11-25T03:33:00Z"), pauseReason: null });
+    expect(settle({ kind: "retry", detail: "Later." }, { ...w, attempt: 3 }, NOW)).toMatchObject({ status: "failed", retryAt: null, nextRunAt: WAITS, detail: "Later. Tried 3 times." });
+  });
+
+  it("is paused by Farbaek after five runs in a row that didn't finish, so something that keeps happening can't keep spending", () => {
+    const fifth = settle({ kind: "failed", detail: "It broke." }, { ...at, schedule: waits(), manual: true, failuresInRow: 4 }, NOW);
+    expect(fifth).toMatchObject({ status: "failed", nextRunAt: WAITS, failuresInRow: 5, pauseReason: "Paused by Farbaek: its last 5 runs didn't finish. The latest: It broke." });
+    // Never for Farbaek's own doing.
+    expect(settle({ kind: "skipped", detail: "Full for today.", blameless: true }, { ...at, schedule: waits(), manual: true, failuresInRow: 4 }, NOW)).toMatchObject({ failuresInRow: 4, pauseReason: null, nextRunAt: WAITS });
+  });
+
+  it("tells its run that the thing has happened, by name only, and that it has read nothing of the project", () => {
+    for (const on of EVENT_KINDS) {
+      const note = eventRunNote(on);
+      expect(note, on).toContain(`and it has just happened: ${EVENT_HAPPENED[on]}.`);
+      expect(note, on).toContain("don't offer to set it up or to watch for it");
+      expect(note, on).toContain("you have not read the project's files or the site");
+      expect(note, on).toContain("don't make up what a build changed");
+      // It is not the note of a task that keeps times.
+      expect(note, on).not.toContain("it is due now");
+      expect(note.length, on).toBeLessThan(900);
+    }
+    expect(RUN_NOTE).toContain("it is due now");
+  });
+
+  it("tells a run nothing started that nothing happened, and not to invent it", () => {
+    expect(WAITING_RUN_NOTE).toContain("This run was not started by that");
+    expect(WAITING_RUN_NOTE).toContain("nothing has happened that you could be told about");
+    expect(WAITING_RUN_NOTE).toContain("don't invent a build, a task or a site");
+    expect(WAITING_RUN_NOTE).toContain("say in one plain line that nothing had happened to start this run");
+    expect(WAITING_RUN_NOTE).not.toContain("it has just happened");
+    expect(WAITING_RUN_NOTE.length).toBeLessThan(900);
+  });
+
+  it("offers starting points whose own words say what they wait for, and that ask only for what a run is told", () => {
+    expect(EVENT_EXAMPLES.length).toBeGreaterThan(0);
+    for (const e of EVENT_EXAMPLES) {
+      expect(eventFromWords(e.instruction), e.title).toBe(e.repeat.on);
+      // No time in their words: the form reads what to wait for, never a schedule.
+      expect(scheduleFromWords(e.instruction, NOW, "Asia/Colombo"), e.title).toBeNull();
+      expect(taskInputSchema.safeParse({ title: e.title, instruction: e.instruction, schedule: { repeat: e.repeat, timeZone: "UTC", end: { kind: "never" } }, options: { web: true, effort: "balanced", notify: true } }).success, e.title).toBe(true);
+      // A run reads none of the project's files, so no starting point asks what changed in the code.
+      expect(e.instruction, e.title).not.toMatch(/files?|code|diff|commit/i);
+    }
+    // And a starting point that keeps a time is never read as waiting.
+    for (const e of EXAMPLES) expect(eventFromWords(e.instruction), e.title).toBeNull();
   });
 });

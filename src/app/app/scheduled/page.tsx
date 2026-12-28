@@ -9,7 +9,7 @@ import { SCHEDULED_LIMITS, type ScheduledLimit } from "@/core/automation/tasks";
 import { demoScheduled } from "@/server/automation/demo";
 import { pageLinks } from "@/server/automation/links";
 import { startsWithinLine } from "@/server/automation/minute-tick";
-import { listRuns, listTasks } from "@/server/automation/store";
+import { eventsReady, listRuns, listTasks } from "@/server/automation/store";
 import { createSupabaseAdminClient } from "@/server/supabase/admin";
 import { createSupabaseServerClient } from "@/server/supabase/server";
 import { resolvePlan } from "@/server/workspace/ai-usage";
@@ -21,7 +21,8 @@ export const metadata: Metadata = { title: "Scheduled" };
 
 /**
  * Scheduled tasks (stage 271, ADR 0278): work Farbaek does by itself, when the person said. Their own tasks, read as them through
- * row-level security; each run's answer is a conversation in Chat.
+ * row-level security; each run's answer is a conversation in Chat. A task may wait for something to happen in place of a time
+ * (stage 358): offered only where the database can start one, with the workspace's projects to choose from.
  */
 export default async function ScheduledPage() {
   const ctx = await loadAppContext();
@@ -38,6 +39,9 @@ export default async function ScheduledPage() {
   const runs = sample ? sample.runs : user && tasks && tasks.length > 0 ? await listRuns(user, ctx.current.id) : [];
   // Each task's link, the way another app starts it (stage 277); read only when there are tasks to show it on.
   const links = tasks && tasks.length > 0 ? await pageLinks(user, ctx.current.id, ctx.mode === "demo") : "off";
+  // Whether a task may wait for something to happen: the database must be able to start one. The demo workspace shows the choice.
+  const events = sample ? true : admin ? await eventsReady(admin) : false;
+  const projects = events ? (await ctx.reader.listProjects(ctx.current.id).catch(() => [])).filter((p) => !p.archivedAt).map((p) => ({ id: p.id, name: p.name })) : [];
   // The server's clock at render: the forms start from it, so the page and the browser first draw the same thing.
   const serverNow = new Date().getTime();
   // The plan's limits, read on the server. Unreadable: the smallest plan's are shown, and saving is refused until it can be read.
@@ -76,7 +80,7 @@ export default async function ScheduledPage() {
           <p className="text-sm text-ink-2">
             {active} of {limit.active} active on your plan{agentsWork > 0 ? `, counting ${agentsWork === 1 ? "one agent's work" : `the work of ${agentsWork} agents`}` : ""}. {limit.hourly ? "A task can run as often as every hour." : "A task runs once a day at most."} Each run uses your plan&apos;s AI usage, as a message in Chat does.
           </p>
-          <TaskList tasks={tasks} runs={runs ?? []} limit={limit} links={links} disabledReason={disabledReason} stopReason={stopReason} serverNow={serverNow} />
+          <TaskList tasks={tasks} runs={runs ?? []} limit={limit} links={links} disabledReason={disabledReason} stopReason={stopReason} serverNow={serverNow} events={events} projects={projects} />
         </section>
       ) : null}
 
@@ -84,7 +88,7 @@ export default async function ScheduledPage() {
         <CardTitle icon={CalendarCheckIcon}>{tasks && tasks.length > 0 ? "Schedule another" : "Schedule your first task"}</CardTitle>
         <p className="mt-1 text-sm text-ink-2">{startsWithinLine()} If Farbaek can&apos;t finish a run, the task says why, and it&apos;s paused after five runs in a row that didn&apos;t finish.</p>
         <div className="mt-4">
-          <NewTask limit={limit} disabledReason={disabledReason} serverNow={serverNow} />
+          <NewTask limit={limit} disabledReason={disabledReason} serverNow={serverNow} events={events} projects={projects} />
         </div>
       </Card>
     </div>

@@ -3,10 +3,10 @@
  * the ways a schedule ends; and how it's said.
  */
 import { describe, expect, it } from "vitest";
-import { describeSchedule, instantOf, nextRun, scheduleSchema, wallClock, type Schedule } from "./schedule";
+import { WAITS, describeSchedule, instantOf, nextRun, nextTime, scheduleSchema, shortestGapMinutes, wallClock, type Schedule, type TimedRepeat, type TimedSchedule } from "./schedule";
 
 const at = (iso: string) => new Date(iso);
-const sched = (repeat: Schedule["repeat"], timeZone = "Asia/Colombo", end: Schedule["end"] = { kind: "never" }): Schedule => ({ repeat, timeZone, end });
+const sched = (repeat: TimedRepeat, timeZone = "Asia/Colombo", end: Schedule["end"] = { kind: "never" }): TimedSchedule => ({ repeat, timeZone, end });
 
 describe("a wall-clock time in a time zone", () => {
   it("is the instant that zone's clocks show it, half-hour offsets included", () => {
@@ -134,5 +134,59 @@ describe("a schedule as stored and as said", () => {
     expect(describeSchedule(sched({ kind: "once", date: "2026-12-01", time: "17:00" }))).toBe("Once, on 1 December 2026 at 5:00 PM, Colombo time.");
     expect(describeSchedule(sched({ kind: "daily", time: "09:00" }, "Asia/Colombo", { kind: "on", date: "2026-12-31" }))).toBe("Every day at 9:00 AM, Colombo time, until 31 December 2026.");
     expect(describeSchedule(sched({ kind: "daily", time: "09:00" }, "UTC", { kind: "after", runs: 5 }))).toBe("Every day at 9:00 AM, UTC, 5 times in all.");
+  });
+});
+
+describe("a schedule that waits for something to happen (stage 358)", () => {
+  const PROJECT = "88888888-8888-4888-8888-888888888888";
+  const waits = (more: Record<string, unknown> = {}, end: Schedule["end"] = { kind: "never" }) => ({ repeat: { kind: "event", on: "build_finished", projectId: null, gap: 15, ...more }, timeZone: "Asia/Colombo", end });
+
+  it("is what happens, where, and how often at most: one of the kinds, a project's id or none, one of three waits", () => {
+    expect(scheduleSchema.safeParse(waits()).success).toBe(true);
+    expect(scheduleSchema.safeParse(waits({ on: "task_verified", gap: 60 })).success).toBe(true);
+    expect(scheduleSchema.safeParse(waits({ on: "site_published", projectId: PROJECT, gap: 1440 })).success).toBe(true);
+    expect(scheduleSchema.safeParse(waits({ on: "file_changed" })).success).toBe(false);
+    expect(scheduleSchema.safeParse(waits({ on: undefined })).success).toBe(false);
+    expect(scheduleSchema.safeParse(waits({ projectId: "Shop" })).success).toBe(false);
+    expect(scheduleSchema.safeParse(waits({ projectId: undefined })).success).toBe(false);
+    // The shortest wait is 15 minutes, and only the three offered are taken: nothing in between, nothing a browser made up.
+    for (const gap of [0, 1, 5, 14, 30, 61, 10_080, -15, 15.5, "15", null]) expect(scheduleSchema.safeParse(waits({ gap })).success, String(gap)).toBe(false);
+    // Its time zone is still a real one: it is how the run is told when the thing happened.
+    expect(scheduleSchema.safeParse({ ...waits(), timeZone: "Mars/Olympus" }).success).toBe(false);
+  });
+
+  it("has no end of its own: it waits until it is paused or removed", () => {
+    expect(scheduleSchema.safeParse(waits({}, { kind: "after", runs: 3 })).success).toBe(false);
+    expect(scheduleSchema.safeParse(waits({}, { kind: "on", date: "2027-01-01" })).success).toBe(false);
+    // A timed schedule keeps its ends.
+    expect(scheduleSchema.safeParse(sched({ kind: "daily", time: "09:00" }, "UTC", { kind: "after", runs: 3 })).success).toBe(true);
+  });
+
+  it("has no next time, whenever it is asked and however often it has run; a timed one is answered as ever", () => {
+    const s = scheduleSchema.parse(waits());
+    expect(nextTime(s, at("2026-12-04T00:00:00Z"))).toBe(WAITS);
+    expect(nextTime(s, at("2040-01-01T00:00:00Z"), 5_000)).toBe(WAITS);
+    const daily = sched({ kind: "daily", time: "09:00" });
+    expect(nextTime(daily, at("2026-12-04T00:00:00Z"))).toEqual(nextRun(daily, at("2026-12-04T00:00:00Z")));
+    expect(nextTime(daily, at("2026-12-04T00:00:00Z"))).toEqual(at("2026-12-04T03:30:00Z"));
+    // One that has ended has none, and that is not waiting.
+    expect(nextTime(sched({ kind: "once", date: "2026-01-01", time: "09:00" }), at("2026-12-04T00:00:00Z"))).toBeNull();
+    expect(nextTime(sched({ kind: "daily", time: "09:00" }, "UTC", { kind: "after", runs: 2 }), at("2026-12-04T00:00:00Z"), 2)).toBeNull();
+  });
+
+  it("is said in a sentence, with the project's name when it is known", () => {
+    expect(describeSchedule(scheduleSchema.parse(waits()))).toBe("When a build finishes in any project, at most once every 15 minutes.");
+    expect(describeSchedule(scheduleSchema.parse(waits({ projectId: PROJECT, gap: 60 })), "Shop")).toBe("When a build finishes in Shop, at most once an hour.");
+    expect(describeSchedule(scheduleSchema.parse(waits({ projectId: PROJECT, gap: 60 })))).toBe("When a build finishes in one project, at most once an hour.");
+    // A timed schedule has no project to name.
+    expect(describeSchedule(sched({ kind: "daily", time: "09:00" }), "Shop")).toBe("Every day at 9:00 AM, Colombo time.");
+  });
+
+  it("counts its own wait as the shortest time between two of its runs, which is what a plan is held to", () => {
+    expect(shortestGapMinutes(scheduleSchema.parse(waits()).repeat)).toBe(15);
+    expect(shortestGapMinutes(scheduleSchema.parse(waits({ gap: 60 })).repeat)).toBe(60);
+    expect(shortestGapMinutes(scheduleSchema.parse(waits({ gap: 1440 })).repeat)).toBe(1440);
+    expect(shortestGapMinutes({ kind: "hourly", minute: 0 })).toBe(60);
+    expect(shortestGapMinutes({ kind: "daily", time: "09:00" })).toBeGreaterThanOrEqual(1440);
   });
 });
