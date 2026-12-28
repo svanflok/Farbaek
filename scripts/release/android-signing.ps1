@@ -51,7 +51,7 @@ $values = [ordered]@{
   "ANDROID_KEYSTORE_BASE64"   = [Convert]::ToBase64String([IO.File]::ReadAllBytes($keystore))
   "ANDROID_KEYSTORE_PASSWORD" = $password
 }
-Start-Process "https://github.com/swhettiarachchi/Farbaek/settings/secrets/actions/new"
+Start-Process "https://github.com/svanflok/Farbaek/settings/secrets/actions/new"
 Write-Host "GitHub's New secret page is open. For each of the two secrets, this copies its name, then its value: paste each into GitHub with Ctrl+V. Don't copy anything else, or take a screenshot, meanwhile." -ForegroundColor Cyan
 $n = 0
 foreach ($name in $values.Keys) {

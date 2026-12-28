@@ -70,3 +70,36 @@ A fresh reader went through the migration and the runner before this was committ
 - Things that happen outside Farbaek: a connected app, an email, a file.
 - One task starting another ("when a scheduled task finishes").
 - A run later for what happened inside the wait, an end for a waiting task, and waiting for an agent.
+
+## Verified
+
+On the branch with `main` merged in (stages 359 to 371), 2026-12-28.
+
+- **Tests.** The whole suite in two halves: 7,515 passed, 20 skipped. One test, the walk through every browser file's imports, ran out of its five seconds while both halves ran together, and passes alone. Stage 372 gives it more time.
+- **Type check, lint and a production build,** from a clean copy of the branch: no errors.
+- **The database part** (`tests/db/task-events.test.ts`) runs the migration itself in a local Postgres: what starts a task, what doesn't, who may, how often, and that a trigger never fails the write it rides on.
+- **The page.** The form, the card and a run's reason were looked at on the sample workspace, on a phone and a desktop.
+- **Beside stage 372.** The two branches merge without a conflict, and this one adds no blue words.
+
+## Not verified
+
+- **v112 on the real database.** It was applied to the in-memory Postgres the database tests use, with every migration before it. Production's Postgres has not run it.
+- **A real build, check or publish starting a task on production.** That needs v112 applied, and the run it starts draws AI usage: both are the owner's.
+- **Two things happening at the same moment.** The gap and the row lock were tested one after the other, not with two connections at once.
+- **What a model writes when it is told a hostile name.** The marks and the wording are tested; a real model was not asked.
+
+## For the owner
+
+Apply v112 before or after merging, in either order; until then the choice isn't offered. Production already has v113, and the two don't touch each other. One line, from PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "C:\Users\INTEL\Documents\FarBaek\scripts\vps\apply-migration.ps1" -File "supabase\migrations\20270122090000_task_events.sql" -Sha256 a345ffc00229c620e050df2bf4863520ef509fe52da6ca3afb7e241890779398 -Check "to_regprocedure('public.app_scheduled_run_event(uuid)') is not null and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'scheduled_tasks' and column_name = 'event_last_at') and exists (select 1 from pg_catalog.pg_trigger where tgname = 'scheduled_tasks_event_dropped' and not tgisinternal) and exists (select 1 from pg_catalog.pg_trigger where tgname = 'scheduled_task_runs_event_passed_over' and not tgisinternal)"
+```
+
+It checks the file's hash, runs it in one transaction and reads back the function, the column and the two newest triggers. `scripts/vps/check-migrations.ps1` reads v112 with the others.
+
+## Next
+
+- Chat offering a waiting task from words said there.
+- The audit's fixes to the lockfile, in their own stage, after telling the owner plainly what changes.
+- Workflows from words, agents' budgets and tools, and the command center's costs.
