@@ -24,11 +24,11 @@ No migration and no new dependency.
 
 ## Verified
 
-- **Tests:** the whole suite ran on the finished model change: 7,542 passed and 5 failed. Three were one database test that the change of names had spoiled, now fixed and passing. One was a desktop timing test that passes alone, three times of three. One is the security run's record, which has to be made again because a scenario names the model.
+- **Tests:** the whole suite ran on the finished model change: 7,542 passed and 5 failed. Three were one database test that the change of names had spoiled, now fixed and passing. One was a desktop timing test that passes alone, three times of three. One was the security run's record, made again since: all 43 scenarios passed.
 - **After the last fixes** (the "Thinking" line, a longer summary, that database test): their own tests pass, 113 of them. Types and lint are clean. The whole suite has not run again since.
 - **A fresh reviewer** looked twice and found real faults both times. All are fixed but one, left on purpose: the picker still offers Opus 5.6 when this server has seen it refused. The person is answered by Sonnet and told why.
 
-Still to do before this is pushed: the security run's record, the whole suite again, a production build, the browser journeys, and a look at the picker on a phone and a desktop in light and dark.
+Still to do before this is pushed: the whole suite again, a production build, the browser journeys, and a look at the picker on a phone and a desktop in light and dark.
 
 ## Not verified
 
