@@ -21,6 +21,7 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
+  --page: #0f1013;
   --canvas: #0f1013;
   --canvas-2: #131418;
   --surface: #17191e;
@@ -57,12 +58,11 @@
   --unverified: #a0a5ae;
   --simulated: #a9aeb8;
 
-  /* The logo is a black cat (ADR 0226): at night it sits on its own white paper, as the app icon does. */
-  --logo-paper: #fefefe;
 
   --elev-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.04);
   --elev-2: 0 1px 2px rgb(0 0 0 / 0.35), 0 16px 32px -16px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
   --elev-3: 0 2px 4px rgb(0 0 0 / 0.4), 0 32px 64px -24px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.08);
+  --elev-lift: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 32px -12px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -70,6 +70,7 @@
   :root:has([data-page-theme="system"]) {
     color-scheme: dark;
 
+    --page: #0f1013;
     --canvas: #0f1013;
     --canvas-2: #131418;
     --surface: #17191e;
@@ -106,10 +107,10 @@
     --unverified: #a0a5ae;
     --simulated: #a9aeb8;
 
-    --logo-paper: #fefefe;
 
     --elev-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.04);
     --elev-2: 0 1px 2px rgb(0 0 0 / 0.35), 0 16px 32px -16px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
     --elev-3: 0 2px 4px rgb(0 0 0 / 0.4), 0 32px 64px -24px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.08);
+    --elev-lift: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 32px -12px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
   }
 }

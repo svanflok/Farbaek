@@ -1,4 +1,4 @@
-import { ChatCircleTextIcon, CompassToolIcon, FilmSlateIcon, HammerIcon, ImageSquareIcon, SealCheckIcon } from "@phosphor-icons/react/ssr";
+import { ChatCircleTextIcon, CompassToolIcon, FilmSlateIcon, CubeIcon, ImageSquareIcon, SealCheckIcon } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
 /**
@@ -22,6 +22,8 @@ export interface Space {
   open: string;
   /** One line a first-time visitor can read. */
   promise: string;
+  /** The same in a few words, for a menu. */
+  line: string;
   /** A specialist's space: reachable everywhere, never in the front row. */
   secondary?: true;
 }
@@ -36,6 +38,7 @@ export const SPACES: readonly Space[] = [
     app: "/app/chat",
     open: "Open Chat",
     promise: "Ask, write, code and think things through with Farbaek AI, with your own files.",
+    line: "Ask questions, with your own files",
   },
   {
     id: "images",
@@ -46,6 +49,7 @@ export const SPACES: readonly Space[] = [
     app: "/app/images",
     open: "Open the image studio",
     promise: "Make and edit pictures with studio light and finish, from words or your own photos.",
+    line: "Make and edit pictures",
   },
   {
     id: "video",
@@ -56,16 +60,18 @@ export const SPACES: readonly Space[] = [
     app: "/app/video",
     open: "Open the video studio",
     promise: "Make short films with sound, wide or vertical, from a sentence or a picture.",
+    line: "Short films with sound",
   },
   {
     id: "build",
     name: "Build",
     short: "Build",
-    icon: HammerIcon,
+    icon: CubeIcon,
     page: "/build",
     app: "/app/build",
     open: "Start building",
     promise: "Describe a site or app. The agent plans, builds and checks it, and waits for your approval.",
+    line: "Websites and apps, checked for you",
   },
   {
     id: "survey",
@@ -76,6 +82,7 @@ export const SPACES: readonly Space[] = [
     app: "/app/survey",
     open: "Open Survey Studio",
     promise: "Land survey plans from field data, checked and drawn to scale as PDF and DXF.",
+    line: "Land survey plans from field data",
     secondary: true,
   },
   {
@@ -87,6 +94,7 @@ export const SPACES: readonly Space[] = [
     app: "/app/approvals",
     open: "Open approvals",
     promise: "Approvals bound to exactly what you saw, checks that really ran, and ProofPacks anyone can verify.",
+    line: "What you approved, and its checks",
     secondary: true,
   },
 ];

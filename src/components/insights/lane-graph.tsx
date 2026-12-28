@@ -93,7 +93,7 @@ export function LaneGraph({ lanes }: { lanes: Lane[] }) {
             >
               <div className="grid min-w-0 content-start gap-1.5">
                 <h3 className="text-body font-medium leading-snug">
-                  <Link href={`/app/tasks/${lane.taskId}`} className="-my-3 inline-block py-3 hover:text-accent hover:underline">
+                  <Link href={`/app/tasks/${lane.taskId}`} className="-my-3 inline-block py-3 hover:underline">
                     {lane.title}
                   </Link>
                 </h3>

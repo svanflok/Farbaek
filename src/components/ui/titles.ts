@@ -16,8 +16,17 @@ export const PUBLIC_TITLE = "text-balance text-[2rem] font-medium leading-[1.05]
 /** A public page that does one job: sign in, an invitation, offline. 26px, 32px. */
 export const FOCUSED_TITLE = "text-balance text-[1.625rem] font-medium leading-[1.1] tracking-[-0.035em] sm:text-[2rem]";
 
-/** The home page's headline: 32px, 52px, 64px. Confident, never shouting (stage 201, measured against ChatGPT, Antigravity and Claude). */
-export const HERO_TITLE = "text-balance text-[2rem] font-medium leading-[1.03] tracking-[-0.045em] sm:text-[3.25rem] lg:text-[4rem]";
+/** The home page's headline (ADR 0382): 42px on a phone, up to 80px. */
+export const HERO_TITLE = "text-balance text-[clamp(2.625rem,5.2vw,5rem)] font-semibold leading-none tracking-[-0.04em]";
+
+/** The home page's section title, under its headline (ADR 0382): 34px on a phone, up to 60px. */
+export const HOME_TITLE = "text-balance text-[clamp(2.125rem,4vw,3.75rem)] font-semibold leading-[1.02] tracking-[-0.04em]";
+
+/** A part of a home page section (ADR 0382): 24px on a phone, up to 32px. */
+export const HOME_PART = "text-balance text-[clamp(1.5rem,2vw,2rem)] font-semibold leading-[1.1] tracking-[-0.02em]";
+
+/** The sentence under a home page title (ADR 0382): 17px on a phone, up to 20px. */
+export const HOME_LEAD = "text-pretty text-[clamp(1.0625rem,1.3vw,1.25rem)] leading-normal text-ink-2";
 
 /** A public page's section title, under its h1. 24px, 34px, 40px. */
 export const SECTION_TITLE = "text-balance text-2xl font-medium leading-[1.1] tracking-[-0.032em] sm:text-[2.125rem] lg:text-[2.5rem]";

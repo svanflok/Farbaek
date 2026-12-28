@@ -170,7 +170,7 @@ export default async function MeshPage() {
                     <p className="text-sm">
                       <span className="font-medium">{h.direction === "export" ? "Packed" : "Opened"}</span>{" "}
                       {h.projectId && known.has(h.projectId) ? (
-                        <Link href={`/app/projects/${h.projectId}`} className="break-words text-ink hover:text-accent hover:underline">
+                        <Link href={`/app/projects/${h.projectId}`} className="break-words text-ink hover:underline">
                           {h.projectName}
                         </Link>
                       ) : (

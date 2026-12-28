@@ -7,7 +7,8 @@
  */
 import type { ReactNode } from "react";
 import { easeInOut, keys, mix, progress } from "../timeline";
-import { AppShell, CheckView, DescribeView, LiveView, MobileShell, PlanView, PublishView, RunView, SITE_ADDRESS, SITE_FILES, type NavKey } from "./app-ui";
+import { AppShell, CheckView, DescribeView, LiveView, MobileShell, PlanView, PublishView, RunView, SITE_ADDRESS, type NavKey } from "./app-ui";
+import { SITE_FILES } from "./sample-site";
 import { AppWindow, PhoneFrame, SiteFrame, SiteWindow } from "./primitives";
 import { CLIP_STUDIO, FilmLabel, LANDSCAPE_STUDIO, PORTRAIT_STUDIO, StudioFilm, byText, looped, type Head, type Lift } from "./studio";
 
@@ -42,13 +43,13 @@ const AT = {
 const coreAt = (t: number) => (t >= AT.run && t < AT.run + 10_200 ? "working" : t >= AT.run + 10_200 && t < SCENES.build[1] ? "done" : "idle");
 
 const HEADS: Head[] = [
-  { from: -150, to: 2700, text: "Say it in one sentence.", accent: "sentence", sub: "Farbaek starts a project and drafts a plan." },
-  { from: 8500, to: 11100, text: "You approve the plan.", accent: "plan", sub: "The goal, the limits and the checks, in plain words. Nothing is built until you say yes." },
-  { from: 18500, to: 21100, text: "Watch it build.", accent: "build", sub: "Every step in the open, with a live preview." },
-  { from: 32500, to: 35100, text: "Checked before it ships.", accent: "Checked", sub: "Security rules read exactly these files." },
-  { from: 40500, to: 43100, text: "Publish this exact version.", accent: "version", sub: "At its own address. Every version is kept." },
-  { from: 48000, to: 50600, text: "Then one last check.", accent: "check", sub: "Farbaek opens the address and confirms these exact files answer." },
-  { from: 55300, to: 60_000, text: "From one sentence to a live site.", accent: "live", sub: "A sample project, start to finish." },
+  { from: -150, to: 2700, text: "Say it in one sentence.", sub: "Farbaek starts a project and drafts a plan." },
+  { from: 8500, to: 11100, text: "You approve the plan.", sub: "The goal, the limits and the checks, in plain words. Nothing is built until you say yes." },
+  { from: 18500, to: 21100, text: "Watch it build.", sub: "Every step in the open, with a live preview." },
+  { from: 32500, to: 35100, text: "Checked before it ships.", sub: "Security rules read exactly these files." },
+  { from: 40500, to: 43100, text: "Publish this exact version.", sub: "At its own address. Every version is kept." },
+  { from: 48000, to: 50600, text: "Then one last check.", sub: "Farbaek opens the address and confirms these exact files answer." },
+  { from: 55300, to: 60_000, text: "From one sentence to a live site.", sub: "A sample project, start to finish." },
 ];
 
 const approveButton = byText("button", "Approve and build");
@@ -170,7 +171,7 @@ function PortraitBuild({ t }: { t: number }) {
       exit={{ from: 54800, to: 56600, pose: { x: 216, y: 330, s: 0.5, rx: 10, ry: 0 }, fade: 1, blur: 6 }}
       overlay={
         reveal > 0 ? (
-          <div className="absolute left-1/2 top-[60%] z-20" style={{ transform: `translate(-50%, calc(-50% + ${(1 - reveal) * 60}px)) scale(${mix(0.64, 0.71, reveal)})`, opacity: reveal }}>
+          <div className="absolute left-1/2 top-[62.5%] z-20" style={{ transform: `translate(-50%, calc(-50% + ${(1 - reveal) * 60}px)) scale(${mix(0.64, 0.71, reveal)})`, opacity: reveal }}>
             <PhoneFrame width={236} height={486}>
               <div className="pt-8">
                 <SiteFrame files={SITE_FILES} height={440} phone={{ width: 218 }} scrollY={keys(t, [[56400, 0], [58000, 160]], easeInOut)} />

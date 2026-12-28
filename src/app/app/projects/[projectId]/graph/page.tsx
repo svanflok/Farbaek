@@ -82,7 +82,7 @@ export default async function ProjectGraphPage({ params }: { params: Promise<{ p
               <ul className="grid gap-3">
                 {unverifiedReleases.map((r) => (
                   <li key={r.number} className="grid gap-0.5 text-sm">
-                    <Link href={`/app/projects/${project.id}/launch#version-${r.number}`} className="font-medium hover:text-accent hover:underline">
+                    <Link href={`/app/projects/${project.id}/launch#version-${r.number}`} className="font-medium hover:underline">
                       Version {r.number}
                       {r.live ? ", live now" : ""}
                     </Link>

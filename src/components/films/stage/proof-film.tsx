@@ -37,13 +37,13 @@ const DRIFTED = "e40b7a19c63f2d58a1e09b7c4d2f6a83b5e17c9d0a4f28b63e1c5d7a9b02f4e
 const short = (hex: string) => `sha256:${hex.slice(0, 8)}…${hex.slice(-4)}`;
 
 const HEADS: Head[] = [
-  { from: -150, to: 2600, text: "Review every change.", accent: "change", sub: "File by file. Keep what you want, leave out the rest." },
-  { from: 6500, to: 9000, text: "Approve exactly what you saw.", accent: "exactly", sub: "The approval binds to a hash. Change one character and it stops matching." },
-  { from: 14_000, to: 16_500, text: "Checks that really ran.", accent: "ran", sub: "In a test space, against the applied files. The real results decide." },
-  { from: 22_500, to: 25_000, text: "Sealed as a ProofPack.", accent: "ProofPack", sub: "What ran, on which files, and what it doesn't prove." },
-  { from: 29_000, to: 31_400, text: "A gate before launch.", accent: "gate", sub: "Publishing needs a clean check of these exact files." },
-  { from: 35_500, to: 37_700, text: "Every change can be undone.", accent: "undone", sub: "And the undo is recorded too." },
-  { from: 40_500, to: 45_000, text: "Proof before anything ships.", accent: "Proof", sub: "A sample change, reviewed, approved, checked and sealed." },
+  { from: -150, to: 2600, text: "Review every change.", sub: "File by file. Keep what you want, leave out the rest." },
+  { from: 6500, to: 9000, text: "Approve exactly what you saw.", sub: "The approval binds to a hash. Change one character and it stops matching." },
+  { from: 14_000, to: 16_500, text: "Checks that really ran.", sub: "In a test space, against the applied files. The real results decide." },
+  { from: 22_500, to: 25_000, text: "Sealed as a ProofPack.", sub: "What ran, on which files, and what it doesn't prove." },
+  { from: 29_000, to: 31_400, text: "A gate before launch.", sub: "Publishing needs a clean check of these exact files." },
+  { from: 35_500, to: 37_700, text: "Every change can be undone.", sub: "And the undo is recorded too." },
+  { from: 40_500, to: 45_000, text: "Proof before anything ships.", sub: "A sample change, reviewed, approved, checked and sealed." },
 ];
 
 const LIFTS: Lift[] = [
@@ -58,7 +58,7 @@ const LIFTS: Lift[] = [
 // ------------------------------------------------------------------ review
 
 const HUNKS = [
-  { file: "index.html", lines: [["-", '<span id="status-text">Open every day from 6.30 am</span>'], ["+", '<span id="status-text">Open every day, 6.30 am to 7 pm</span>']] },
+  { file: "index.html", lines: [["-", '<span id="status-text">Open every day from 8 am</span>'], ["+", '<span id="status-text">Open every day, 8 am to 6 pm</span>']] },
   { file: "index.html", lines: [["+", '<a class="fs-link" href="#visit">How to find us</a>']] },
   { file: "styles.css", lines: [["-", ".status { font-size: 0.9rem; }"], ["+", ".status { font-size: 1.05rem; font-weight: 600; }"]] },
 ] as const;
@@ -114,7 +114,7 @@ function ReviewView({ t, from, rejectAt }: { t: number; from: number; rejectAt: 
 function ApproveView({ t, appliedAt, editAt }: { t: number; appliedAt: number; editAt: number }) {
   const applied = t >= appliedAt;
   const edited = t >= editAt;
-  const editText = typed("7.30 pm", t, editAt, 12);
+  const editText = typed("6.30 pm", t, editAt, 12);
   return (
     <div className="grid gap-4">
       <div>
@@ -137,8 +137,8 @@ function ApproveView({ t, appliedAt, editAt }: { t: number; appliedAt: number; e
             <code className="font-mono text-[13px] text-ink">{short(BOUND)}</code>
           </p>
           <p className="rounded-sm bg-surface-raised px-3 py-2 font-mono text-[12.5px] text-ink">
-            {'<span id="status-text">Open every day, 6.30 am to '}
-            {edited ? <span className="rounded-[4px] bg-caution/15 px-0.5">{editText || "7 pm"}</span> : "7 pm"}
+            {'<span id="status-text">Open every day, 8 am to '}
+            {edited ? <span className="rounded-[4px] bg-caution/15 px-0.5">{editText || "6 pm"}</span> : "6 pm"}
             {"</span>"}
           </p>
           {edited ? (

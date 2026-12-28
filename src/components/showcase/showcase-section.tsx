@@ -22,7 +22,7 @@ export function ShowcaseSection() {
         </div>
 
         <p className="mt-6 max-w-[64ch] text-sm text-ink-3">
-          Concept mockups drawn for this page. They show the kind of thing you can ask for; none of them is a live product.
+          Concept mockups made for this page, with photos from Pixabay. They show the kind of thing you can ask for; none of them is a live product.
         </p>
 
         <div className="mt-16 border-t border-line pt-10">

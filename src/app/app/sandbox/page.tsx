@@ -247,7 +247,7 @@ export default async function SandboxPage({ searchParams }: { searchParams: Prom
                   {list.rows.map((s) => (
                     <tr key={s.id} className="border-b border-line last:border-0 hover:bg-canvas-2">
                       <td className="max-w-[16rem] px-4 py-3">
-                        <Link href={`/app/sandbox/${s.id}`} className="block truncate font-medium text-ink hover:text-accent">
+                        <Link href={`/app/sandbox/${s.id}`} className="block truncate font-medium text-ink hover:underline underline-offset-4">
                           {s.name}
                         </Link>
                         <span className="text-xs text-ink-3">
@@ -305,7 +305,7 @@ export default async function SandboxPage({ searchParams }: { searchParams: Prom
                 {recent.map((e) => (
                   <li key={e.id} className="flex items-center gap-3 rounded-sm border border-line px-3 py-2">
                     <ExecutionStateBadge state={e.state} exitCode={e.exitCode} />
-                    <Link href={`/app/sandbox/${e.sessionId}`} className="min-w-0 flex-1 truncate font-mono text-label hover:text-accent" title={e.command}>
+                    <Link href={`/app/sandbox/${e.sessionId}`} className="min-w-0 flex-1 truncate font-mono text-label hover:underline underline-offset-4" title={e.command}>
                       {e.command}
                     </Link>
                     <span className="hidden shrink-0 text-xs text-ink-3 sm:inline">{names.get(e.sessionId) ?? ""}</span>
@@ -327,7 +327,7 @@ export default async function SandboxPage({ searchParams }: { searchParams: Prom
                         <StatusGlyph status="failed" size={16} /> {label.title}
                       </p>
                       <p className="mt-1 text-sm text-ink">
-                        <Link href={`/app/sandbox/${s.id}`} className="font-medium hover:text-accent">
+                        <Link href={`/app/sandbox/${s.id}`} className="font-medium hover:underline underline-offset-4">
                           {s.name}
                         </Link>
                         {s.failureMessage ? `: ${forPeople(s.failureMessage)}` : ""}

@@ -78,5 +78,6 @@ describe("what the browser downloads", () => {
       }
     }
     expect(reached).toEqual([]);
-  });
+    // It follows every import of every client file: three seconds alone, more while other tests run beside it.
+  }, 30_000);
 });

@@ -26,7 +26,7 @@ export default async function OfficeWorkspaces() {
           {rows.map((w) => (
             <tr key={w.id}>
               <Cell>
-                <Link href={`/workspaces/${w.id}`} className="block font-medium text-ink underline-offset-4 hover:text-accent hover:underline">
+                <Link href={`/workspaces/${w.id}`} className="block font-medium text-ink underline-offset-4 hover:underline">
                   {w.name}
                 </Link>
                 <span className="block text-xs text-ink-3">

@@ -36,13 +36,11 @@ export function envelope(t: number, from: number, to: number, fadeIn: number, fa
   return Math.min(progress(t, from, from + fadeIn, easeInOut), 1 - progress(t, to - fadeOut, to, easeInOut));
 }
 
-/** A chapter's headline: words that rise into place, an accent on one of them, and a quieter line under it. */
+/** A chapter's headline: words that rise into place, all in one colour, and a quieter line under it. */
 export interface Head {
   from: number;
   to: number;
   text: string;
-  /** The word drawn in signal blue, without its punctuation. */
-  accent?: string;
   sub?: string;
 }
 
@@ -143,7 +141,7 @@ export function Headline({ t, head, x, y, size, width, subSize, subWidth, align 
           return (
             <span key={i}>
               <span className="inline-block overflow-hidden pb-[0.14em] align-bottom">
-                <span className={`inline-block ${word.replace(/[.,!?]/g, "") === head.accent ? "text-accent" : ""}`} style={{ transform: `translateY(${(1 - rise) * 108 - leave * 108}%)` }}>
+                <span className="inline-block" style={{ transform: `translateY(${(1 - rise) * 108 - leave * 108}%)` }}>
                   {word}
                 </span>
               </span>
@@ -337,7 +335,7 @@ export function StudioFilm({ t, layout, scenes, content, pad, scroll, frame, hea
 
   return (
     <div className="relative overflow-hidden bg-canvas" style={{ width: layout.width, height: layout.height }}>
-      <StageLight t={t} />
+      <StageLight />
       <div className="absolute inset-0" style={{ perspective: layout.perspective, perspectiveOrigin: `${PERSPECTIVE_ORIGIN.x * 100}% ${PERSPECTIVE_ORIGIN.y * 100}%` }}>
         {/* A soft contact shadow on the floor under the window. */}
         <div
@@ -380,7 +378,7 @@ export function StudioFilm({ t, layout, scenes, content, pad, scroll, frame, hea
                 />
               </div>
               <div className="pointer-events-none absolute left-0 top-0 z-10" style={{ opacity: 0 }}>
-                <span className="absolute -left-5 -top-5 size-10 rounded-full border-2 border-accent" style={{ opacity: 0 }} />
+                <span className="absolute -left-5 -top-5 size-10 rounded-full border-2 border-ink" style={{ opacity: 0 }} />
                 <span className="relative block" style={{ transformOrigin: "4px 4px" }}>
                   <CursorIcon size={30} weight="fill" className="absolute -left-[3px] -top-[3px] text-surface" aria-hidden />
                   <CursorIcon size={24} weight="fill" className="relative text-ink" aria-hidden />
@@ -399,34 +397,9 @@ export function StudioFilm({ t, layout, scenes, content, pad, scroll, frame, hea
   );
 }
 
-/**
- * The stage's light: Farbaek's canvas lit like the homepage's aurora, a
- * slow pool of signal blue with a cyan glint, a bright spot from above and
- * the hero's dot grid fading toward the floor. It drifts with film time.
- */
-export function StageLight({ t }: { t: number }) {
-  const drift = (t / 1000) * 0.9;
-  const poolX = 34 + Math.sin(drift * 0.33) * 9;
-  const poolY = 46 + Math.cos(drift * 0.25) * 6;
-  const glintX = 78 - Math.sin(drift * 0.21) * 7;
-  return (
-    <>
-      <div
-        aria-hidden
-        className="absolute inset-0"
-        style={{
-          background: [
-            "radial-gradient(70% 55% at 50% -8%, var(--color-surface) 0%, transparent 70%)",
-            `radial-gradient(54% 60% at ${poolX}% ${poolY}%, color-mix(in oklab, var(--color-accent) 15%, transparent) 0%, transparent 72%)`,
-            `radial-gradient(40% 46% at ${glintX}% 20%, color-mix(in oklab, var(--color-accent-2) 13%, transparent) 0%, transparent 72%)`,
-            "radial-gradient(90% 55% at 50% 120%, color-mix(in oklab, var(--color-accent) 9%, transparent) 0%, transparent 70%)",
-            "linear-gradient(180deg, var(--color-canvas) 0%, var(--color-canvas-2) 100%)",
-          ].join(", "),
-        }}
-      />
-      <div aria-hidden className="dot-grid absolute inset-0" style={{ opacity: 0.55, maskImage: "linear-gradient(180deg, #000 0%, #000 55%, transparent 100%)" }} />
-    </>
-  );
+/** The stage: plain white, as the pages the films are shown on. The colour in a film is what is on its screens. */
+export function StageLight() {
+  return <div aria-hidden className="absolute inset-0 bg-surface" />;
 }
 
 /**

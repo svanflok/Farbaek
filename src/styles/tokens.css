@@ -19,6 +19,8 @@
 [data-theme="light"] {
   color-scheme: light;
 
+  /* The homepage, and the public header and footer, are pure white (ADR 0382). Every other page keeps the canvas. */
+  --page: #ffffff;
   --canvas: #fbfbfc;
   --canvas-2: #f5f6f8;
   --surface: #ffffff;
@@ -47,8 +49,6 @@
   --spark-ember: #b93d0b;
   /* How strongly the spectrum's light shows behind a window (Halo, Chat's stage). Stronger at night. */
   --halo: 44%;
-  /* The paper behind the logo: none by day. At night the black cat sits on its own white (ADR 0226, theme-dark.css). */
-  --logo-paper: transparent;
 
   --primary: #121317;
   --primary-hover: #23252b;
@@ -73,8 +73,18 @@
   --media-green: #4ade80;
   --media-caution: #ff9466;
   --media-red: #ff6b81;
+  /* A frame round finished work on the homepage, in its space's own colour (ADR 0382): the light look's spectrum, day and
+     night, since white words and pictures sit on it. One space each, never a section's background. */
+  --media-chat: #2450f0;
+  --media-images: #c81e5b;
+  --media-video: #0b7285;
+  --media-build: #0b7a4b;
+  /* Words on them. */
+  --media-on: #ffffff;
 
   --elev-1: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.03);
   --elev-2: 0 1px 2px rgb(16 24 40 / 0.04), 0 12px 28px -12px rgb(16 24 40 / 0.14), 0 0 0 1px rgb(16 24 40 / 0.05);
   --elev-3: 0 2px 4px rgb(16 24 40 / 0.04), 0 28px 64px -20px rgb(16 24 40 / 0.22), 0 0 0 1px rgb(16 24 40 / 0.06);
+  /* The one raised shadow on the homepage (ADR 0382), for what sits above the page. */
+  --elev-lift: 0 1px 2px rgb(18 19 23 / 0.06), 0 12px 32px -12px rgb(18 19 23 / 0.14);
 }

@@ -186,7 +186,7 @@ export default async function FilesPage({
                   <div className="mt-5 grid gap-5">
                     {[...grouped].map(([p, lines]) => (
                       <div key={p} className="min-w-0">
-                        <Link href={fileHref(project.id, p)} className="font-mono text-label font-medium break-all hover:text-accent">
+                        <Link href={fileHref(project.id, p)} className="font-mono text-label font-medium break-all hover:underline underline-offset-4">
                           {p}
                         </Link>
                         <ul className="mt-1.5 overflow-hidden rounded-sm border border-line">

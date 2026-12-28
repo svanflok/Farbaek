@@ -28,7 +28,7 @@ export function BoardList({ id, icon, title, items, empty, note }: { id: string;
               <Link href={item.href} className="group grid gap-2 rounded-md border border-line bg-surface p-4 shadow-e1 transition-colors duration-150 hover:border-accent/60 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:p-5">
                 <span className="grid min-w-0 gap-1">
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="line-clamp-2 min-w-0 text-body font-medium group-hover:text-accent">{item.title}</span>
+                    <span className="line-clamp-2 min-w-0 text-body font-medium group-hover:underline underline-offset-4">{item.title}</span>
                     <StatusBadge status={item.status} label={item.label} />
                   </span>
                   <span className="line-clamp-3 text-sm leading-relaxed text-ink-2">{item.line}</span>

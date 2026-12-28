@@ -1,4 +1,5 @@
-import { MAIN_SPACES } from "./spaces";
-
-/** The header's links: Farbaek AI's four main spaces by name, then pricing (ADR 0214, ADR 0216). */
-export const NAV_LINKS: readonly { href: string; label: string }[] = [...MAIN_SPACES.map((s) => ({ href: s.page, label: s.name })), { href: "/pricing", label: "Pricing" }];
+/** The header's links beside Product, which holds the spaces (ADR 0382). */
+export const NAV_LINKS: readonly { href: string; label: string }[] = [
+  { href: "/pricing", label: "Pricing" },
+  { href: "/security", label: "Security" },
+];

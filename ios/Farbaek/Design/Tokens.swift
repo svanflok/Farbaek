@@ -3,6 +3,7 @@ import SwiftUI
 
 /// White Signal's colours, the web's tokens exactly. One light theme.
 enum Palette {
+    static let page = Color(hex: 0xffffff)
     static let canvas = Color(hex: 0xfbfbfc)
     static let canvas2 = Color(hex: 0xf5f6f8)
     static let surface = Color(hex: 0xffffff)
@@ -42,6 +43,11 @@ enum Palette {
     static let mediaGreen = Color(hex: 0x4ade80)
     static let mediaCaution = Color(hex: 0xff9466)
     static let mediaRed = Color(hex: 0xff6b81)
+    static let mediaChat = Color(hex: 0x2450f0)
+    static let mediaImages = Color(hex: 0xc81e5b)
+    static let mediaVideo = Color(hex: 0x0b7285)
+    static let mediaBuild = Color(hex: 0x0b7a4b)
+    static let mediaOn = Color(hex: 0xffffff)
 }
 
 extension Color {

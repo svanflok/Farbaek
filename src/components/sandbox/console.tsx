@@ -18,7 +18,7 @@ function outcome(e: Execution): { text: string; className: string } {
     case "error":
       return { text: `didn't finish (${e.failure ?? "unknown"})`, className: "text-media-red" };
     default:
-      return { text: "running", className: "text-media-cyan" };
+      return { text: "running", className: "text-media-ink" };
   }
 }
 
@@ -129,7 +129,7 @@ export function SandboxConsole({
           const o = outcome(r);
           return (
             <div key={r.id} className="mb-3">
-              <p className="text-media-accent">
+              <p className="text-media-ink">
                 <span aria-hidden>$ </span>
                 {r.command}
               </p>
@@ -157,7 +157,7 @@ export function SandboxConsole({
         })}
         {live ? (
           <div className="mb-3">
-            <p className="text-media-accent">
+            <p className="text-media-ink">
               <span aria-hidden>$ </span>
               {live.command}
             </p>
@@ -166,7 +166,7 @@ export function SandboxConsole({
                 {c.text}
               </pre>
             ))}
-            <p className="text-xs text-media-cyan">[running]</p>
+            <p className="text-xs text-media-ink">[running]</p>
           </div>
         ) : null}
       </div>
@@ -178,7 +178,7 @@ export function SandboxConsole({
         </p>
       ) : null}
       <div className="flex items-center gap-2 border-t border-media-ink/10 px-3 py-2">
-        <span aria-hidden className="font-mono text-media-accent">
+        <span aria-hidden className="font-mono text-media-ink">
           $
         </span>
         <label htmlFor={`cmd-${sessionId}`} className="sr-only">

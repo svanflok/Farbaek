@@ -78,7 +78,8 @@ function deviceFor(spec) {
 
 /** Overlays opened by script after a route's own check, and checked again as "route #name". */
 const OPENERS = [
-  { route: "/", name: "menu", kinds: ["phone", "tablet"], run: (page) => page.click('button[aria-controls][aria-expanded="false"]') },
+  // The full-screen menu under 768px, the Product panel from there up.
+  { route: "/", name: "menu", kinds: ["phone", "tablet", "desktop"], run: (page) => page.locator('header button[aria-controls][aria-expanded="false"]:visible, header summary:visible').first().click() },
   { route: "/app/more", name: "workspaces", kinds: ["phone", "tablet"], run: (page) => page.locator("details summary:visible", { hasText: "Switch workspace" }).first().click() },
   { route: "/app", name: "search", kinds: ["phone", "tablet"], run: (page) => page.click('[data-open-palette]') },
   { route: "/app", name: "palette", kinds: ["desktop"], run: (page) => page.keyboard.press("Control+k") },
@@ -105,6 +106,8 @@ function inspect(touch) {
     return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}${cls ? `.${cls}` : ""}${text ? ` "${text}"` : ""}`;
   };
   const hiddenFromPeople = (el) => {
+    // What a closed <details> holds still has a size when it is asked for.
+    if (el.checkVisibility && !el.checkVisibility()) return true;
     for (let n = el; n && n !== document.body; n = n.parentElement) {
       if (n.getAttribute("aria-hidden") === "true" || n.hasAttribute("inert")) return true;
       const s = getComputedStyle(n);
@@ -279,9 +282,13 @@ function proportions(opts) {
     pinnedCover(found);
     return found;
   }
-  // Titles: an app page's h1 is at most the display title's phone size, a public page's the hero's.
-  const h1 = (app ? 30 : 36) * scale;
-  const h2 = (app ? 24 : 28) * scale;
+  // Titles: an app page's h1 is at most the display title's phone size, a public page's the hero's. The homepage speaks larger (ADR 0382).
+  const home = location.pathname === "/";
+  const h1 = (app ? 30 : home ? 42 : 36) * scale;
+  const h2 = (app ? 24 : home ? 34 : 28) * scale;
+  const lead = (home ? 18 : 17) * scale;
+  const inside = (home ? 24 : 20) * scale;
+  const apart = (home ? 72 : 64) * scale;
   for (const [sel, limit] of [["h1", h1], ["h2", h2]]) {
     for (const el of document.querySelectorAll(sel)) {
       if (!shown(el) || exempt(el)) continue;
@@ -293,7 +300,7 @@ function proportions(opts) {
   for (const el of document.querySelectorAll("p, li, dd, td, blockquote")) {
     if (!shown(el) || exempt(el) || el.closest("h1,h2,h3,button")) continue;
     const fs = px(getComputedStyle(el).fontSize);
-    if (fs > 17 * scale + 0.5 && (el.textContent ?? "").trim().split(/\s+/).length > 3) add("text", el, fs, 17 * scale);
+    if (fs > lead + 0.5 && (el.textContent ?? "").trim().split(/\s+/).length > 3) add("text", el, fs, lead);
   }
   // Icons in controls and rows (art and the tab bar aside).
   for (const svg of document.querySelectorAll("svg")) {
@@ -329,7 +336,7 @@ function proportions(opts) {
     const framed = s.boxShadow !== "none" || px(s.borderTopWidth) > 0 || (s.backgroundColor !== "rgba(0, 0, 0, 0)" && s.backgroundColor !== "transparent");
     if (!framed) continue;
     const pad = Math.max(px(s.paddingLeft), px(s.paddingRight));
-    if (pad > 20 * scale + 0.5) add("padding", el, pad, 20 * scale);
+    if (pad > inside + 0.5) add("padding", el, pad, inside);
   }
   let inset = { value: 0, el: null };
   const besidePicture = (el, r) => {
@@ -356,7 +363,7 @@ function proportions(opts) {
     if (!shown(el) || exempt(el)) continue;
     const s = getComputedStyle(el);
     const pad = Math.max(px(s.paddingTop), px(s.paddingBottom));
-    if (pad > 64 * scale + 0.5) add("section", el, pad, 64 * scale);
+    if (pad > apart + 0.5) add("section", el, pad, apart);
   }
   pinnedCover(found);
   // Words one per line: something squeezed into a column too narrow for it.

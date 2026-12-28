@@ -34,7 +34,7 @@ export default function NotFound() {
                     className="group flex min-h-14 items-center justify-between gap-4 rounded-md border border-line bg-surface px-4 py-3 shadow-e1 transition-[transform,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 hover:border-accent/25 hover:shadow-e2"
                   >
                     <span>
-                      <span className="block font-medium group-hover:text-accent">{w.label}</span>
+                      <span className="block font-medium group-hover:underline underline-offset-4">{w.label}</span>
                       <span className="block text-sm text-ink-3">{w.note}</span>
                     </span>
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-raised text-ink-2 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:-translate-y-px group-hover:translate-x-0.5">

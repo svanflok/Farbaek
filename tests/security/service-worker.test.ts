@@ -100,7 +100,7 @@ const PAGES = {
   "/offline": "offline page",
   "/device": DEVICE_HTML,
   "/brand/farbaek-app-192.png": "icon",
-  "/brand/farbaek-logo-v2.webp": "logo",
+  "/brand/farbaek-logo-v3.svg": "logo",
   "/_next/static/css/app.css": "css",
   "/_next/static/chunks/device.js": "js",
   "/_next/static/chunks/rsc.js": "rsc",
@@ -114,19 +114,21 @@ describe("the service worker", () => {
     const w = world(PAGES);
     await w.event("install");
     expect(w.cached().sort()).toEqual(
-      ["/_next/static/chunks/device.js", "/_next/static/chunks/rsc.js", "/_next/static/css/app.css", "/brand/farbaek-app-192.png", "/brand/farbaek-logo-v2.webp", "/device", "/offline"].sort(),
+      ["/_next/static/chunks/device.js", "/_next/static/chunks/rsc.js", "/_next/static/css/app.css", "/brand/farbaek-app-192.png", "/brand/farbaek-logo-v3.svg", "/device", "/offline"].sort(),
     );
   });
 
-  it("removes the logo it kept before the black cat, and never drops the device page it already holds", async () => {
+  it("removes the logos it kept before the kitten, and never drops the device page it already holds", async () => {
     // An update on a bad connection: the logo and icon arrive, the device page doesn't.
     const w = world({ ...PAGES, "/device": 503 });
-    await w.keep("farbaek-offline-v2", "/brand/farbaek-logo.webp", "the old logo");
+    await w.keep("farbaek-offline-v2", "/brand/farbaek-logo.webp", "the first logo");
+    await w.keep("farbaek-offline-v2", "/brand/farbaek-logo-v2.webp", "the second logo");
     await w.keep("farbaek-offline-v2", "/device", "the device page kept last time");
     await w.event("install");
     await w.event("activate");
     expect(w.cached()).not.toContain("/brand/farbaek-logo.webp");
-    expect(w.cached()).toContain("/brand/farbaek-logo-v2.webp");
+    expect(w.cached()).not.toContain("/brand/farbaek-logo-v2.webp");
+    expect(w.cached()).toContain("/brand/farbaek-logo-v3.svg");
     w.setOnline(false);
     expect(await (await w.event("fetch", { request: w.request("/device", { mode: "navigate" }) }))!.text()).toBe("the device page kept last time");
   });

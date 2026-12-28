@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * The public site's menu below 1024px: a full-screen frosted sheet that
- * opens under the floating header, with the links rising in one after
- * another. It's a modal: focus moves in and stays in, Escape closes it and
+ * The public site's menu below 768px (ADR 0382): a full-screen white sheet
+ * under the header, one row for each place and both buttons fixed at the
+ * bottom. It's a modal: focus moves in and stays in, Escape closes it and
  * focus returns to the button, and the page behind doesn't scroll. Still
  * under reduced motion.
  *
@@ -11,26 +11,28 @@
  * every public page doesn't download an animation library for a menu
  * (ADR 0052).
  */
-import { ArrowUpRightIcon } from "@phosphor-icons/react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { MAIN_SPACES, MORE_LINKS, SPACES } from "./spaces";
+import { NAV_LINKS } from "./nav-links";
+import { SPACES } from "./spaces";
 
-/** The rows under the cards: the specialist spaces, then the other pages. */
-const ROWS = [...SPACES.filter((s) => s.secondary).map((s) => ({ href: s.page, label: s.name })), ...MORE_LINKS];
+/** The spaces, then the other pages the header names. */
+const GROUPS = [SPACES.map((s) => ({ href: s.page, label: s.name })), NAV_LINKS];
 
 /** How long the sheet takes to fade out; it stays mounted that long. */
-const CLOSE_MS = 220;
+const CLOSE_MS = 160;
 const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
 
 export function MobileMenu() {
   const [phase, setPhase] = useState<"closed" | "open" | "closing">("closed");
   const open = phase === "open";
   const panelId = useId();
+  const pathname = usePathname();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  // The sheet renders into the body: the header's backdrop blur would otherwise make it size to the island.
+  // The sheet renders into the body, so nothing round the header can clip or size it.
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
 
   const close = (refocus = true) => {
@@ -60,7 +62,7 @@ export function MobileMenu() {
     // Focus the first link once the sheet is there.
     const t = window.setTimeout(() => panelRef.current?.querySelector<HTMLElement>("a")?.focus(), 30);
     // The sheet is for narrow screens: close it if the window grows past the breakpoint.
-    const wide = window.matchMedia("(min-width: 1024px)");
+    const wide = window.matchMedia("(min-width: 768px)");
     const onWide = () => wide.matches && setPhase("closed");
     wide.addEventListener("change", onWide);
     return () => {
@@ -84,25 +86,25 @@ export function MobileMenu() {
     items[next]?.focus();
   };
 
-  const rise = (i: number): CSSProperties => ({ animationDelay: `${60 + i * 50}ms` });
+  const rise = (i: number): CSSProperties => ({ animationDelay: `${i * 25}ms` });
 
   return (
-    <div className="lg:hidden" onKeyDown={open ? trap : undefined}>
+    <div className="md:hidden" onKeyDown={open ? trap : undefined}>
       <button
         ref={buttonRef}
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => (open ? close() : setPhase("open"))}
-        className="relative inline-flex tap size-10 items-center justify-center rounded-full text-ink transition-colors duration-200 hover:bg-surface-raised"
+        className="relative -mr-2 inline-flex tap size-11 items-center justify-center rounded-full text-ink transition-colors duration-200 hover:bg-surface-raised"
       >
         <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
         <span aria-hidden className="relative block h-3 w-5">
           <span
-            className={`absolute left-0 h-[1.5px] w-5 rounded-full bg-current transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${open ? "top-[5px] rotate-45" : "top-0"}`}
+            className={`absolute left-0 h-0.5 w-5 rounded-full bg-current transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${open ? "top-[5px] rotate-45" : "top-0"}`}
           />
           <span
-            className={`absolute left-0 h-[1.5px] w-5 rounded-full bg-current transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${open ? "top-[5px] -rotate-45" : "top-[10px]"}`}
+            className={`absolute left-0 h-0.5 w-5 rounded-full bg-current transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${open ? "top-[5px] -rotate-45" : "top-[10px]"}`}
           />
         </span>
       </button>
@@ -116,65 +118,34 @@ export function MobileMenu() {
               aria-modal="true"
               aria-label="Menu"
               inert={phase === "closing"}
-              className={`fixed inset-0 z-30 flex flex-col overflow-y-auto overscroll-contain bg-canvas/90 pb-[max(2rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pt-24 backdrop-blur-2xl supports-[not(backdrop-filter:blur(0))]:bg-canvas ${
-                phase === "closing" ? "motion-safe:animate-[sheet-out_220ms_cubic-bezier(0.32,0.72,0,1)_both]" : "motion-safe:animate-[sheet-in_300ms_cubic-bezier(0.32,0.72,0,1)_both]"
+              className={`fixed inset-0 z-30 flex flex-col bg-page pt-[3.75rem] ${
+                phase === "closing" ? "motion-safe:animate-[sheet-out_160ms_ease_both]" : "motion-safe:animate-[sheet-in_200ms_ease_both]"
               }`}
             >
-              <nav aria-label="Mobile" className="flex-1">
-                {/* The four main spaces as cards, each with its promise (ADR 0216), then the specialist spaces and the other pages as rows. */}
-                <ul className="grid gap-2 min-[30rem]:grid-cols-2">
-                  {MAIN_SPACES.map((space, i) => {
-                    const SpaceIcon = space.icon;
-                    return (
-                      <li key={space.id} className="motion-safe:animate-[menu-rise_500ms_cubic-bezier(0.32,0.72,0,1)_both]" style={rise(i)}>
+              <nav aria-label="Mobile" className="flex-1 overflow-y-auto overscroll-contain px-[max(1.25rem,env(safe-area-inset-left),env(safe-area-inset-right))] pb-6 pt-3">
+                {GROUPS.map((links, g) => (
+                  <ul key={links[0]!.href} className={g > 0 ? "mt-3 border-t border-line pt-3" : undefined}>
+                    {links.map((link, i) => (
+                      <li key={link.href} className="motion-safe:animate-[menu-rise_240ms_cubic-bezier(0.23,1,0.32,1)_both]" style={rise(i + g * SPACES.length)}>
                         <Link
-                          href={space.page}
+                          href={link.href}
                           onClick={() => close(false)}
-                          className="flex h-full gap-3 rounded-md border border-line bg-surface p-4 shadow-e1 active:scale-[0.99]"
+                          aria-current={pathname === link.href ? "page" : undefined}
+                          className="flex min-h-12 items-center rounded-[1rem] py-1 text-2xl font-semibold leading-tight tracking-[-0.03em] text-ink active:text-ink-2"
                         >
-                          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-canvas-2 text-ink-2 ring-1 ring-line">
-                            <SpaceIcon size={20} aria-hidden />
-                          </span>
-                          <span className="grid gap-0.5">
-                            <span className="text-title-4 font-medium tracking-[-0.02em] text-ink">{space.name}</span>
-                            <span className="text-sm leading-snug text-ink-2">{space.promise}</span>
-                          </span>
+                          {link.label}
                         </Link>
                       </li>
-                    );
-                  })}
-                </ul>
-                <ul className="mt-4 grid">
-                  {ROWS.map((link, i) => (
-                    <li key={link.href} className="motion-safe:animate-[menu-rise_500ms_cubic-bezier(0.32,0.72,0,1)_both]" style={rise(MAIN_SPACES.length + i)}>
-                      <Link
-                        href={link.href}
-                        onClick={() => close(false)}
-                        className="group flex min-h-12 items-center justify-between gap-4 border-b border-line/80 py-2 text-title-4 font-medium tracking-[-0.02em] text-ink"
-                      >
-                        {link.label}
-                        <span className="flex size-10 items-center justify-center rounded-full bg-surface-raised text-ink-2 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:-translate-y-px group-hover:translate-x-0.5">
-                          <ArrowUpRightIcon size={16} weight="bold" aria-hidden />
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                    ))}
+                  </ul>
+                ))}
               </nav>
-              <div className="mt-6 grid gap-2 motion-safe:animate-[menu-rise_500ms_cubic-bezier(0.32,0.72,0,1)_both]" style={rise(MAIN_SPACES.length + ROWS.length)}>
-                <Link
-                  href="/sign-in?next=/app/chat"
-                  onClick={() => close(false)}
-                  className="flex h-12 shrink-0 items-center justify-center rounded-full bg-primary text-body font-medium text-on-primary shadow-e2 active:scale-[0.98]"
-                >
-                  Try Farbaek AI
-                </Link>
-                <Link
-                  href="/sign-in"
-                  onClick={() => close(false)}
-                  className="flex h-12 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-body font-medium text-ink active:scale-[0.98]"
-                >
+              <div className="grid grid-cols-2 gap-3 border-t border-line px-[max(1.25rem,env(safe-area-inset-left),env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 max-[21em]:grid-cols-1">
+                <Link href="/sign-in" onClick={() => close(false)} className="flex min-h-12 items-center justify-center rounded-full border border-ink bg-page px-4 text-base font-semibold text-ink active:scale-[0.97]">
                   Sign in
+                </Link>
+                <Link href="/sign-in?next=/app/chat" onClick={() => close(false)} className="flex min-h-12 items-center justify-center rounded-full bg-primary px-4 text-center text-base font-semibold text-on-primary active:scale-[0.97]">
+                  Try Farbaek AI
                 </Link>
               </div>
             </div>,

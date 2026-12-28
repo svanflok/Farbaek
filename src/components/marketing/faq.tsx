@@ -1,7 +1,5 @@
 import { CaretDownIcon } from "@phosphor-icons/react/ssr";
-import { Container } from "@/components/ui/container";
 import { TRIAL, getPlan } from "@/core/billing/catalog";
-import { SectionHeading } from "./section-heading";
 
 export interface FaqItem {
   /** About how the website takes payment, which Farbaek for Android doesn't show (ADR 0150). */
@@ -30,7 +28,7 @@ export function FaqList({ items }: { items: FaqItem[] }) {
   );
 }
 
-const HOME_FAQ: FaqItem[] = [
+export const HOME_FAQ: FaqItem[] = [
   {
     q: "Is Farbaek a vibe coding tool?",
     a: "Yes. You describe the app or website you want in your own words, and an AI agent builds it, as in other vibe coding tools. Farbaek adds what makes it safe to ship: a plan you approve before anything is built, the real checks run in an isolated test space, and proof of what changed. Unless you choose to let small checked changes apply on their own, nothing goes into your project until you approve it, and nothing goes live until you publish it.",
@@ -56,14 +54,3 @@ const HOME_FAQ: FaqItem[] = [
     a: "No. Projects are plain files. Export everything gives you the code, plans, ProofPacks and history, and you can carry on without Farbaek.",
   },
 ];
-
-export function HomeFaq() {
-  return (
-    <section aria-labelledby="faq-title" className="py-10 sm:py-20 lg:py-28">
-      <Container className="grid gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
-        <SectionHeading id="faq-title" title="Common questions" />
-        <FaqList items={HOME_FAQ} />
-      </Container>
-    </section>
-  );
-}

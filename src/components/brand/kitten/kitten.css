@@ -1,0 +1,38 @@
+/* The figure is drawn on a canvas a little larger than the drawing (ROOM in figure.ts), so a turning head is never cut off. */
+.kitten {
+  position: relative;
+  display: block;
+}
+
+.kitten > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.kitten-figure {
+  position: absolute;
+  inset: -16%;
+  width: 132%;
+  height: 132%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kitten[data-solid] > .kitten-figure {
+  opacity: 1;
+}
+
+.kitten[data-solid] > img {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kitten-figure {
+    transition: opacity 260ms ease-out;
+  }
+
+  .kitten > img {
+    transition: opacity 260ms ease-out 200ms;
+  }
+}

@@ -274,7 +274,7 @@ export default async function BuildPage({ searchParams }: Props) {
                   className="group block h-full rounded-md border border-line bg-surface p-2 shadow-e1 transition-[border-color,box-shadow] duration-200 hover:border-line-strong hover:shadow-e2"
                 >
                   <SiteThumb src={`/app/templates/${t.id}/thumbnail`} name={t.name} className="ring-1 ring-line/80" />
-                  <span className="block px-2 pb-1.5 pt-3 text-sm font-medium transition-colors duration-200 group-hover:text-accent">{t.name}</span>
+                  <span className="block px-2 pb-1.5 pt-3 text-sm font-medium transition-colors duration-200 group-hover:underline underline-offset-4">{t.name}</span>
                 </Link>
               </li>
             ))}

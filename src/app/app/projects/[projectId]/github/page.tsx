@@ -129,7 +129,7 @@ export default async function ProjectGitHubPage({ params }: { params: Promise<{ 
                 <Card>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="grid min-w-0 gap-1">
-                      <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center gap-2 font-medium text-ink hover:text-accent">
+                      <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center gap-2 font-medium text-ink hover:underline underline-offset-4">
                         <GitPullRequestIcon size={16} weight="bold" className="shrink-0 text-ink-3" aria-hidden />
                         <span className="break-all">
                           {p.repo} #{p.number}

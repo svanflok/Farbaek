@@ -29,7 +29,7 @@ export function ScheduledHomeCard({ home }: { home: ScheduledOnHome }) {
               <li key={r.id}>
                 <Link href={r.href} className="group grid gap-1 py-3">
                   <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                    <span className="line-clamp-2 min-w-0 text-body font-medium group-hover:text-accent">{r.title}</span>
+                    <span className="line-clamp-2 min-w-0 text-body font-medium group-hover:underline underline-offset-4">{r.title}</span>
                     {badge ? <StatusBadge status={badge.status} label={badge.label} /> : null}
                   </span>
                   <span className={`line-clamp-3 text-sm leading-relaxed ${r.kind === "stopped" ? "text-ink-2" : "text-ink-3"}`}>

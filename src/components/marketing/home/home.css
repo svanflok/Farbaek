@@ -1,0 +1,969 @@
+/*
+ * The homepage (ADR 0382). Loaded by the homepage alone.
+ */
+
+/* Pure white from edge to edge, behind the page and past its ends. The night look keeps its own page colour. */
+:root:has([data-home]) {
+  --canvas: var(--page);
+}
+
+/* A phone held sideways: the box leaves the corner where the cookie notice stands. */
+@media (min-width: 40em) and (max-width: 63.99em) and (max-height: 30em) {
+  .home-beside {
+    max-width: calc(100% - 15rem);
+  }
+}
+
+/* ---------- The hero's pieces ---------- */
+
+/*
+ * One floor, one camera. Every piece stands on the same line and is moved over the floor by --x (left and right) and --z
+ * (nearer and farther) in the stage's own units, so perspective sets its size and height the way a room would. A shadow is
+ * a real plane lying on that floor.
+ */
+.home-art {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 0.9;
+}
+
+.home-view {
+  position: absolute;
+  inset: 0;
+  perspective: 170cqw;
+  perspective-origin: 50% 24%;
+}
+
+.home-scene {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 300ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.home-piece {
+  --x: 0cqw;
+  --z: 0cqw;
+  --r: 0deg;
+  --s: 1;
+  position: absolute;
+  left: 50%;
+  bottom: 17cqw;
+  transform: translate3d(calc(-50% + var(--x)), 0, var(--z)) rotateY(var(--r)) scale(var(--s));
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+  transition: transform 450ms cubic-bezier(0.645, 0.045, 0.355, 1);
+}
+
+.home-face {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 2.4cqw;
+  overflow: hidden;
+  /* A hairline and a little shade round the edge: alone, a hairline breaks up when a piece is turned. */
+  box-shadow: 0 0 0 1px var(--line), 0 0 2.2cqw rgb(18 19 23 / 0.1);
+}
+
+.home-shade {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 26cqw;
+  transform-origin: 50% 0;
+  transform: rotateX(90deg) skewX(-28deg);
+  background: linear-gradient(to bottom, rgb(18 19 23 / 0.34), rgb(18 19 23 / 0.12) 28%, transparent 92%);
+  mask-image: linear-gradient(to right, transparent, #000 5%, #000 94%, transparent);
+}
+
+.home-piece-site {
+  width: 82cqw;
+  --x: -3cqw;
+  --z: -34cqw;
+  --r: 6deg;
+}
+
+.home-piece-images {
+  width: 22cqw;
+  --x: -36cqw;
+  --z: 8cqw;
+  --r: 15deg;
+}
+
+.home-piece-video {
+  width: 33cqw;
+  --x: 38cqw;
+  --z: -12cqw;
+  --r: -17deg;
+}
+
+.home-piece-chat {
+  width: 34cqw;
+  --x: 6cqw;
+  --z: 14cqw;
+  --r: 0deg;
+}
+
+.home-film {
+  background: #fff;
+  padding: 1cqw;
+}
+
+.home-film > span {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 1.5cqw;
+}
+
+.home-film > img {
+  margin-top: 1cqw;
+  border-radius: 0.8cqw;
+}
+
+.home-answer {
+  background: #fff;
+  aspect-ratio: 304 / 222;
+}
+
+.home-cat {
+  width: 20cqw;
+  --x: 29cqw;
+  --z: 28cqw;
+}
+
+.home-cat .home-face {
+  overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.home-cat .home-shade {
+  /* A soft round shadow lying on the floor with his feet in its middle; they are a little above the picture's own edge. */
+  top: calc(96% - 7cqw);
+  height: 14cqw;
+  inset-inline: -2%;
+  transform-origin: 50% 50%;
+  transform: rotateX(90deg);
+  background: radial-gradient(50% 50% at 50% 50%, rgb(18 19 23 / 0.46), rgb(18 19 23 / 0.16) 52%, transparent 100%);
+  mask-image: none;
+}
+
+/* The chosen space's piece comes to the front, and the answer takes its place. */
+.home-hero:has(#hero-images:checked) .home-piece-images {
+  --x: 2cqw;
+  --z: 12cqw;
+  --r: 0deg;
+  --s: 1.55;
+}
+
+.home-hero:has(#hero-images:checked) .home-piece-chat {
+  --x: -33cqw;
+  --z: -10cqw;
+  --r: 13deg;
+  --s: 0.78;
+}
+
+.home-hero:has(#hero-video:checked) .home-piece-video {
+  --x: 3cqw;
+  --z: 12cqw;
+  --r: 0deg;
+  --s: 1.3;
+}
+
+.home-hero:has(#hero-video:checked) .home-piece-chat {
+  --x: 36cqw;
+  --z: -20cqw;
+  --r: -15deg;
+  --s: 0.8;
+}
+
+.home-hero:has(#hero-build:checked) .home-piece-site {
+  --x: 0cqw;
+  --z: 4cqw;
+  --r: 0deg;
+  --s: 0.92;
+}
+
+.home-hero:has(#hero-build:checked) .home-piece-chat {
+  --x: 15cqw;
+  --z: -48cqw;
+  --r: -8deg;
+  --s: 1.5;
+}
+
+.home-hero:has(#hero-build:checked) .home-piece-images {
+  --x: -37cqw;
+  --z: -16cqw;
+  --r: 15deg;
+  --s: 1.1;
+}
+
+.home-art-note {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  text-align: center;
+}
+
+/*
+ * On a phone the answer is large enough to read, and the others stand behind it, running off both sides of the screen.
+ */
+@media (max-width: 47.99rem) {
+  .home-art {
+    aspect-ratio: 1 / 1.36;
+  }
+
+  .home-piece {
+    bottom: 29cqw;
+  }
+
+  .home-face {
+    border-radius: 4cqw;
+  }
+
+  .home-piece-site {
+    width: 120cqw;
+    --x: -2cqw;
+    --z: -34cqw;
+  }
+
+  .home-piece-images {
+    width: 34cqw;
+    --x: -45cqw;
+    --z: -2cqw;
+  }
+
+  .home-piece-video {
+    width: 44cqw;
+    --x: 47cqw;
+    --z: -10cqw;
+  }
+
+  .home-piece-chat {
+    width: 60cqw;
+    --x: 1cqw;
+    --z: 6cqw;
+  }
+
+  .home-cat {
+    width: 25cqw;
+    --x: 34cqw;
+    --z: 26cqw;
+  }
+
+  .home-hero:has(#hero-images:checked) .home-piece-images {
+    --x: -1cqw;
+    --z: 6cqw;
+    --s: 1.75;
+  }
+
+  .home-hero:has(#hero-images:checked) .home-piece-chat {
+    --x: -58cqw;
+    --z: -14cqw;
+    --s: 0.8;
+  }
+
+  .home-hero:has(#hero-video:checked) .home-piece-video {
+    --x: -1cqw;
+    --z: 6cqw;
+    --s: 1.45;
+  }
+
+  .home-hero:has(#hero-video:checked) .home-piece-chat {
+    --x: 58cqw;
+    --z: -14cqw;
+    --s: 0.8;
+  }
+
+  .home-hero:has(#hero-build:checked) .home-piece-site {
+    --x: 0cqw;
+    --z: 4cqw;
+    --s: 0.86;
+  }
+
+  .home-hero:has(#hero-build:checked) .home-piece-chat {
+    --x: 6cqw;
+    --z: -44cqw;
+    --s: 1.1;
+  }
+
+  .home-hero:has(#hero-build:checked) .home-piece-images {
+    --x: -54cqw;
+    --z: -14cqw;
+    --s: 1;
+  }
+}
+
+/*
+ * The cat is there first, and the work is built round him: the site drops in from the back, the picture and the film swing in
+ * from the two sides, and the answer comes up from the front. Once, in 1.3 seconds. The words beside them never move.
+ * Then each drifts on its own slow time, up and back, and its shadow pales as it rises (only while art-stage.tsx says so).
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .home-piece > .home-face {
+    animation: home-fly 940ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--turn) * 90ms) both, home-drift var(--slow) ease-in-out infinite alternate paused;
+  }
+
+  .home-piece > .home-shade {
+    animation: home-fade 700ms ease-out calc(var(--turn) * 90ms + 240ms) both, home-pale var(--slow) ease-in-out infinite alternate paused;
+  }
+
+  .home-view[data-drift="on"] .home-face,
+  .home-view[data-drift="on"] .home-shade {
+    animation-play-state: running;
+  }
+
+  /* Paused part-way: the way in still ends. */
+  .home-view[data-drift="paused"] .home-face,
+  .home-view[data-drift="paused"] .home-shade {
+    animation-play-state: running, paused;
+  }
+
+  .home-piece-site {
+    --turn: 0;
+    --slow: 6.5s;
+    --lift: -1.1cqw;
+    --tilt: 0.25deg;
+    --in: translate3d(12cqw, -26cqw, -50cqw) rotateX(-34deg);
+  }
+
+  .home-piece-images {
+    --turn: 1;
+    --slow: 5.2s;
+    --lift: -1.5cqw;
+    --tilt: -0.8deg;
+    --in: translate3d(-46cqw, -10cqw, 24cqw) rotateY(58deg) rotateZ(-10deg);
+  }
+
+  .home-piece-video {
+    --turn: 2;
+    --slow: 5.8s;
+    --lift: -1.4cqw;
+    --tilt: 0.7deg;
+    --in: translate3d(46cqw, -12cqw, 24cqw) rotateY(-58deg) rotateZ(10deg);
+  }
+
+  .home-piece-chat {
+    --turn: 4;
+    --slow: 7.2s;
+    --lift: -0.8cqw;
+    --tilt: 0deg;
+    --in: translate3d(0, 16cqw, 40cqw) rotateX(30deg);
+  }
+
+  /* He doesn't drift: he sits. */
+  .home-cat > .home-face,
+  .home-cat > .home-shade {
+    animation: home-fade 360ms ease-out both;
+  }
+}
+
+/* The examples over the empty box take turns. Without scripts the box's own placeholder is there instead. */
+.home-examples {
+  display: none;
+}
+
+@media (scripting: enabled) {
+  .home-box > textarea::placeholder {
+    color: transparent;
+  }
+
+  .home-examples {
+    display: grid;
+  }
+
+  .home-examples > span {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 260ms ease, transform 260ms ease;
+  }
+
+  .home-examples > [data-on="true"] {
+    opacity: 1;
+    transform: none;
+    transition-delay: 200ms;
+  }
+
+  .home-box > textarea:not(:placeholder-shown) + .home-examples {
+    visibility: hidden;
+  }
+}
+
+/* Out of sight for a mouse or a finger; the keyboard still finds it (WCAG 2.2.2). */
+.home-hidden-button:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (scripting: none) {
+  .home-pause {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-piece,
+  .home-scene,
+  .home-examples > span {
+    transition: none;
+  }
+
+  .home-pause {
+    display: none;
+  }
+}
+
+@keyframes home-fly {
+  from {
+    opacity: 0;
+    transform: var(--in);
+  }
+
+  45% {
+    opacity: 1;
+  }
+}
+
+/* On properties of their own, so drifting and flying in never argue over one transform. */
+@keyframes home-drift {
+  to {
+    translate: 0 var(--lift);
+    rotate: var(--tilt);
+  }
+}
+
+@keyframes home-pale {
+  to {
+    opacity: 0.7;
+  }
+}
+
+@keyframes home-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- Screens in a frame ---------- */
+
+.home-panel {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 18px 44px -14px rgb(0 0 0 / 0.42);
+}
+
+/* ---------- The product's own screens, as short stories (Scene, story.tsx) ---------- */
+
+.story-plan,
+.story-score,
+.story-site {
+  transform-origin: 50% 100%;
+}
+
+.story-only,
+.story-covers {
+  display: none;
+}
+
+.story {
+  container-type: size;
+}
+
+[data-scene] .story-only {
+  display: flex;
+}
+
+[data-scene] .story-covers {
+  position: absolute;
+  inset: 0;
+}
+
+[data-scene] .story-small {
+  display: block;
+}
+
+@media (min-width: 48rem) {
+  [data-scene] .story-small {
+    display: none;
+  }
+
+  [data-scene] .story-wide {
+    display: block;
+  }
+}
+
+.story-room {
+  position: absolute;
+  inset: 0;
+  transition: opacity 320ms ease;
+}
+
+/* Before it starts again, the finished screen fades. */
+[data-scene="rest"] .story-room {
+  opacity: 0;
+}
+
+[data-scene="rest"] .story-only,
+[data-scene="rest"] .story-covers {
+  display: none;
+}
+
+.story-covers > span {
+  position: absolute;
+  background: #fff;
+}
+
+[data-scene="play"] .story-covers > span {
+  animation: story-lift 280ms ease-out var(--at) both;
+}
+
+/* The sentence: a white cover slides off each line in as many steps as it has letters, and its edge is the caret. */
+.story-box {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(33rem, calc(100% - 2.5rem));
+  transform: translate(-50%, -50%);
+}
+
+.story-line {
+  position: relative;
+  display: block;
+  width: fit-content;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.story-line-cover {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+}
+
+.story-caret {
+  position: absolute;
+  inset-block: 14%;
+  left: 0;
+  width: 2px;
+  background: var(--media-build);
+  opacity: 0;
+}
+
+[data-scene="set"] .story-plan,
+[data-scene="set"] .story-approve,
+[data-scene="set"] .story-site {
+  opacity: 0;
+}
+
+[data-scene="play"] .story-line-cover {
+  animation: story-type var(--time) steps(var(--letters)) var(--at) both;
+}
+
+[data-scene="play"] .story-caret {
+  animation: story-caret var(--time) linear var(--at);
+}
+
+[data-scene="play"] .story-send {
+  animation: story-press 260ms ease 1860ms;
+}
+
+[data-scene="play"] .story-box {
+  animation: story-leave 240ms cubic-bezier(0.4, 0, 1, 1) 2100ms both;
+}
+
+[data-scene="play"] .story-plan {
+  animation: story-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) 2320ms both;
+}
+
+[data-scene="play"] .story-approve {
+  animation: story-pop 380ms cubic-bezier(0.34, 1.3, 0.64, 1) 3640ms both;
+}
+
+/* Publish starts in the middle of the frame. Pressed, it goes to its corner, and the site comes up behind it. */
+.story-publish {
+  --home: calc(-50cqw + 50% + max(1rem, 50cqw - 9.5rem)), calc(-50cqh + 50% + 1rem);
+}
+
+@media (min-width: 48rem) {
+  .story-publish {
+    --home: calc(-50cqw + 50% + max(3.75rem, 50cqw - 20.25rem)), calc(-50cqh + 50% + 2.25rem);
+  }
+
+  /* On a desktop the score comes in front of the steps that led to it. */
+  [data-scene="set"] .story-score {
+    opacity: 0;
+  }
+
+  [data-scene="play"] .story-score {
+    animation: story-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) 2080ms both;
+  }
+}
+
+[data-scene="set"] .story-publish {
+  transform: translate(var(--home));
+}
+
+[data-scene="play"] .story-press {
+  animation: story-press 260ms ease 620ms;
+}
+
+[data-scene="play"] .story-before {
+  animation: story-lift 260ms ease-out 900ms both;
+}
+
+[data-scene="play"] .story-publish {
+  animation: story-publish 760ms cubic-bezier(0.65, 0, 0.35, 1) 1480ms both;
+}
+
+[data-scene="play"] .story-site {
+  animation: story-rise 820ms cubic-bezier(0.22, 1, 0.36, 1) 1640ms both;
+}
+
+@keyframes story-lift {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes story-type {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes story-caret {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes story-press {
+  50% {
+    transform: scale(0.92);
+  }
+}
+
+@keyframes story-leave {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -62%) scale(0.97);
+  }
+}
+
+/* A screen stands up from the frame's floor. */
+@keyframes story-rise {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) translateY(5rem) rotateX(-32deg);
+  }
+
+  35% {
+    opacity: 1;
+  }
+}
+
+@keyframes story-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes story-publish {
+  from {
+    transform: translate(var(--home));
+  }
+}
+
+/* The statement's words light up as they are scrolled past, where the browser can tie that to scrolling. Elsewhere they are lit. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .home-word {
+      animation: home-word linear both;
+      animation-timeline: --home-statement;
+      animation-range: cover calc(18% + var(--from) * 0.34) cover calc(18% + var(--to) * 0.34);
+    }
+  }
+}
+
+/* Six tenths of full ink reads as a quiet grey, and only opacity has to move. It keeps 4.5:1 in both looks. */
+@keyframes home-word {
+  from {
+    opacity: 0.6;
+  }
+}
+
+/* A browser that can't tie motion to scrolling lights the words in turn when they arrive. */
+@supports not (animation-timeline: view()) {
+  [data-scene="set"] .home-word {
+    opacity: 0.6;
+  }
+
+  [data-scene="play"] .home-word {
+    animation: home-word 420ms ease-out calc(var(--turn) * 110ms) both;
+  }
+}
+
+.home-statement {
+  view-timeline: --home-statement block;
+}
+
+/* ---------- Four spaces ---------- */
+
+.home-space-card {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 1.75rem;
+}
+
+/* A row to swipe: on phones and tablets, and everywhere when there are no scripts. */
+.home-spaces {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding-inline: max(1.25rem, calc((100vw - 40rem) / 2));
+}
+
+.home-spaces::-webkit-scrollbar {
+  display: none;
+}
+
+.home-space {
+  flex: 0 0 min(100%, 40rem);
+  height: 34rem;
+  scroll-snap-align: center;
+}
+
+@media (min-width: 64rem) {
+  /* Words beside the work, or under it when the work is a wide picture. */
+  .home-space-card:not(.home-space-under) {
+    grid-template: minmax(0, 1fr) / minmax(0, 19rem) minmax(0, 1fr);
+  }
+
+  .home-space-card:not(.home-space-under) > .home-space-words {
+    grid-area: 1 / 1;
+  }
+
+  .home-space-card:not(.home-space-under) > :first-child {
+    grid-area: 1 / 2;
+  }
+
+  .home-space-under > .home-space-words {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 1.75rem;
+  }
+
+  .home-space-under h3 {
+    max-width: none;
+  }
+
+  .home-space {
+    height: 40rem;
+  }
+}
+
+/* Swiped, a card turns to face you as it reaches the middle, and away as it leaves. The row itself only scrolls. */
+@media (max-width: 63.99rem) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .home-space > * {
+      animation: home-turn linear both;
+      animation-timeline: view(inline);
+    }
+  }
+}
+
+@keyframes home-turn {
+  0% {
+    opacity: 0.6;
+    transform: perspective(1100px) translateX(-14%) rotateY(-34deg) scale(0.9);
+  }
+
+  50% {
+    opacity: 1;
+    transform: perspective(1100px);
+  }
+
+  100% {
+    opacity: 0.6;
+    transform: perspective(1100px) translateX(14%) rotateY(34deg) scale(0.9);
+  }
+}
+
+@media (min-width: 64rem) and (scripting: enabled) {
+  .home-spaces {
+    position: relative;
+    display: block;
+    height: 40rem;
+    padding: 0;
+    overflow: visible;
+    perspective: 2200px;
+  }
+
+  .home-space {
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    width: min(68rem, 74vw);
+    transform: translateX(-50%);
+    transition: transform 420ms cubic-bezier(0.23, 1, 0.32, 1), opacity 260ms ease;
+  }
+
+  .home-space[data-away="0"] {
+    z-index: 2;
+  }
+
+  /* A card at the side shows its colour and its work. Its words would be cut through. */
+  .home-space-words {
+    transition: opacity 200ms ease;
+  }
+
+  .home-space:not([data-away="0"]) .home-space-words {
+    opacity: 0;
+  }
+
+  .home-space[data-away="-1"] {
+    z-index: 1;
+    transform: translateX(-50%) translateX(-92%) translateZ(-260px) rotateY(24deg);
+    cursor: pointer;
+  }
+
+  .home-space[data-away="1"] {
+    z-index: 1;
+    transform: translateX(-50%) translateX(92%) translateZ(-260px) rotateY(-24deg);
+    cursor: pointer;
+  }
+
+  .home-space[data-away="2"] {
+    transform: translateX(-50%) translateZ(-900px);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-space {
+    transition: none;
+  }
+}
+
+/* ---------- Two ways to start ---------- */
+
+/* The sites stand in the lower part of a coloured card and run off its foot; pointing at the card spreads them a little. */
+.home-shelf {
+  position: relative;
+  height: 18rem;
+  margin-top: auto;
+  perspective: 1200px;
+  perspective-origin: 50% 20%;
+}
+
+@media (min-width: 40rem) {
+  .home-shelf {
+    height: 24rem;
+  }
+}
+
+.home-shelf > * {
+  position: absolute;
+  height: auto;
+  border-radius: 1.25rem;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.16), 0 28px 56px -20px rgb(0 0 0 / 0.55);
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-shelf-wide {
+  width: 84%;
+  top: 1.5rem;
+  left: 7%;
+  transform: translateZ(-60px) rotateY(16deg);
+}
+
+.home-shelf-phone {
+  width: 33%;
+  top: 5rem;
+  right: 7%;
+  transform: translateZ(50px) rotateY(-12deg);
+}
+
+.home-shelf-left {
+  width: 58%;
+  top: 1rem;
+  left: 1%;
+  transform: translateZ(-120px) rotateY(24deg);
+}
+
+.home-shelf-right {
+  width: 58%;
+  top: 1rem;
+  right: 1%;
+  transform: translateZ(-120px) rotateY(-24deg);
+}
+
+.home-shelf-front {
+  width: 70%;
+  top: 5rem;
+  left: 15%;
+  transform: translateZ(30px);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home-way:hover .home-shelf-wide {
+    transform: translateZ(-40px) rotateY(10deg);
+  }
+
+  .home-way:hover .home-shelf-phone {
+    transform: translateY(-1rem) translateZ(80px) rotateY(-6deg);
+  }
+
+  .home-way:hover .home-shelf-left {
+    transform: translateX(-4%) translateZ(-90px) rotateY(16deg);
+  }
+
+  .home-way:hover .home-shelf-right {
+    transform: translateX(4%) translateZ(-90px) rotateY(-16deg);
+  }
+
+  .home-way:hover .home-shelf-front {
+    transform: translateY(-1rem) translateZ(60px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-shelf > * {
+    transition: none;
+  }
+}
+
+/* ---------- Common questions ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-question[open] > .home-answer-text {
+    animation: home-answer-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+
+@keyframes home-answer-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* Without scripts the cards are a row, and tabs that do nothing would only be in the way. */
+@media (scripting: none) {
+  .home-tabs {
+    display: none;
+  }
+}

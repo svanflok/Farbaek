@@ -14,6 +14,7 @@ import { toVtt } from "../timeline";
 import { BuildFilm, ClipFilm, type ClipId } from "./build-film";
 import { framesSettled } from "./frames";
 import { ProofFilm } from "./proof-film";
+import { SitePictures } from "./site-pictures";
 
 declare global {
   interface Window {
@@ -34,7 +35,22 @@ declare global {
 const noSubscribe = () => () => {};
 const nextPaint = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 
-export function FilmStage({ id, format, play, start }: { id: FilmId; format: FilmFormat; play: boolean; start: number }) {
+interface StageProps {
+  id: FilmId;
+  format: FilmFormat;
+  play: boolean;
+  start: number;
+}
+
+export function FilmStage(props: StageProps) {
+  return (
+    <SitePictures>
+      <Film {...props} />
+    </SitePictures>
+  );
+}
+
+function Film({ id, format, play, start }: StageProps) {
   const [t, setT] = useState(start);
   const film: FilmMeta = FILMS[id];
 

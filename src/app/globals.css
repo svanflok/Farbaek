@@ -2,7 +2,11 @@
 @import "../styles/tokens.css";
 @import "../styles/theme-dark.css";
 
+/* A phone held sideways: wide, and hardly any height. */
+@custom-variant short (@media (min-width: 40em) and (max-height: 30em));
+
 @theme inline {
+  --color-page: var(--page);
   --color-canvas: var(--canvas);
   --color-canvas-2: var(--canvas-2);
   --color-surface: var(--surface);
@@ -16,6 +20,9 @@
   --color-ink-3: var(--ink-3);
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
+  /* Words are never blue (ADR 0385): `text-accent` marks a link or a lead in the colour of the words, near-black in the light look
+     and near-white in the dark one. A drawing that is meant to be blue says `text-(--accent)`. */
+  --text-color-accent: var(--ink);
   --color-accent-2: var(--accent-2);
   --color-on-accent: var(--on-accent);
   --color-seal: var(--seal);
@@ -42,6 +49,11 @@
   --color-media-green: var(--media-green);
   --color-media-caution: var(--media-caution);
   --color-media-red: var(--media-red);
+  --color-media-chat: var(--media-chat);
+  --color-media-images: var(--media-images);
+  --color-media-video: var(--media-video);
+  --color-media-build: var(--media-build);
+  --color-media-on: var(--media-on);
 
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
@@ -62,6 +74,7 @@
   --shadow-e1: var(--elev-1);
   --shadow-e2: var(--elev-2);
   --shadow-e3: var(--elev-3);
+  --shadow-lift: var(--elev-lift);
 
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
@@ -255,24 +268,24 @@
     color: var(--ink);
   }
 
-  /* The logo's paper (ADR 0226): nothing by day. At night the black cat sits on its own white, as the app icon does:
-     the picture's box is filled and rounded, with a little of the same white round it. The hero's large cat has a
-     paper of its own behind it (HeroVisual). */
-  img[data-brand-logo] {
-    background: var(--logo-paper);
-    border-radius: 24%;
-    box-shadow: 0 0 0 2px var(--logo-paper);
-  }
-  [data-brand-paper] {
-    background: var(--logo-paper);
-  }
-
   /* A grid without an explicit column template gets one column that can
      shrink. Otherwise a long unbroken line (a title set to truncate, a file
      path, a tab bar) widens the implicit column past a phone's screen.
      grid-cols-* utilities live in a later layer, so they still win. */
   .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A link is the colour of the words round it, so it has a line under it (ADR 0385). */
+  :is(a, button, summary):where(.text-accent) {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
+    text-underline-offset: 0.25em;
+  }
+
+  :is(a, button, summary):where(.text-accent):hover {
+    text-decoration-color: currentColor;
   }
 
   :focus-visible {
@@ -410,16 +423,6 @@
   .figure-ripple-go {
     animation: figure-ripple 760ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-
-  /* As the hero leaves the screen he eases smaller and rises a little, handing the page to the product window. Only where
-     the browser ties animation to scrolling; elsewhere he simply scrolls away. */
-  @supports (animation-timeline: view()) {
-    .figure-away {
-      animation: figure-away linear both;
-      animation-timeline: view();
-      animation-range: exit 0% exit 95%;
-    }
-  }
 }
 
 @keyframes figure-bloom {
@@ -448,14 +451,6 @@
   to {
     opacity: 0;
     scale: 1.55;
-  }
-}
-
-@keyframes figure-away {
-  to {
-    scale: 0.86;
-    translate: 0 -6%;
-    opacity: 0.5;
   }
 }
 
@@ -621,49 +616,6 @@
 @keyframes studio-sheen {
   to {
     transform: translateX(100%);
-  }
-}
-
-/*
- * The homepage's motion (stage 201), tied to scrolling where the browser can: Farbaek AI's window settles from a gentle 3D
- * tilt as it comes up the screen, and the line from Farbaek AI to the model for the job draws once. Where scroll-driven
- * animation isn't supported, or motion is reduced, everything is simply in place.
- */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .home-settle {
-      transform-origin: 50% 0;
-      animation: home-settle linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 38%;
-    }
-
-    .routing .routing-live {
-      stroke-dasharray: 1;
-      animation: routing-draw linear both;
-      animation-timeline: view();
-      animation-range: entry 25% cover 50%;
-    }
-  }
-}
-
-@keyframes home-settle {
-  from {
-    opacity: 0.85;
-    transform: perspective(1800px) rotateX(10deg) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes routing-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
   }
 }
 

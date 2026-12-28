@@ -259,7 +259,7 @@ function PlanBlock({ plan, open }: { plan: WorkbenchPlan; open: boolean }) {
         </div>
         {plan.questions.length ? (
           <div className="grid gap-1.5 rounded-sm border border-approval/30 bg-approval/[0.04] p-3">
-            <p className="font-medium text-approval">Questions to settle</p>
+            <p className="font-medium text-ink">Questions to settle</p>
             <ul className="grid gap-1 text-ink">
               {plan.questions.map((q) => (
                 <li key={q}>{q}</li>

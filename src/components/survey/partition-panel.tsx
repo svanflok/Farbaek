@@ -505,7 +505,7 @@ function Preview({ ring, result }: { ring: SurveyPoint[]; result: Extract<Return
         </text>
       ))}
       {result.corners.map((c) => (
-        <text key={c.name} x={x(c.e)} y={y(c.n)} dx={stroke * 3} dy={stroke * 6} fontSize={Math.max(w, h) / 32} fill="var(--color-accent)">
+        <text key={c.name} x={x(c.e)} y={y(c.n)} dx={stroke * 3} dy={stroke * 6} fontSize={Math.max(w, h) / 32} fill="var(--color-ink)">
           {c.name}
         </text>
       ))}

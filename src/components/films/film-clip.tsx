@@ -89,7 +89,7 @@ export function FilmClip({ id, poster, active = true, enabled = true }: { id: Fi
           type="button"
           onClick={press}
           aria-label={`${playing ? "Pause" : "Play"} the clip: ${film.title}`}
-          className="group absolute inset-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          className="group absolute inset-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
         >
           {playing ? null : (
             <span className="absolute bottom-3 right-3 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface/95 px-3 text-sm font-medium text-ink shadow-e2 ring-1 ring-line">

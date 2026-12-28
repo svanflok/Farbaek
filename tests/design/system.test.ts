@@ -46,12 +46,12 @@ describe("one system (ADR 0184)", () => {
   it("sizes the title styles phone first: each starts small and steps up", () => {
     const titles = readFileSync(path.join(process.cwd(), "src/components/ui/titles.ts"), "utf8");
     for (const [, name, cls] of titles.matchAll(/export const (\w+) = "([^"]+)"/g)) {
-      if (name === "LEAD") continue;
-      // A title's phone size is 36px at most (the home headline); a page title's is 24px.
-      const phone = /(?:^| )text-(\[([\d.]+)rem\]|2xl|3xl|4xl)(?= |$)/.exec(cls!);
+      if (name === "LEAD" || name === "HOME_LEAD") continue;
+      // A title's phone size is 36px at most, the home headline's 42px (ADR 0382); a page title's is 24px. A clamp() starts at its phone size.
+      const phone = /(?:^| )text-(\[(?:clamp\()?([\d.]+)rem[^\]]*\]|2xl|3xl|4xl)(?= |$)/.exec(cls!);
       expect(phone, name).not.toBeNull();
       const rem = phone![2] ? Number(phone![2]) : { "2xl": 1.5, "3xl": 1.875, "4xl": 2.25 }[phone![1] as "2xl"];
-      expect(rem, name).toBeLessThanOrEqual(2.25);
+      expect(rem, name).toBeLessThanOrEqual(name === "HERO_TITLE" ? 2.625 : 2.25);
       if (name === "PAGE_TITLE") expect(rem).toBe(1.5);
     }
   });
