@@ -77,7 +77,7 @@ export default async function SharedProjectPage({ params }: { params: Promise<{ 
                 <li key={f.path}>
                   <Link
                     href={`/shared/${project.id}/file?path=${encodeURIComponent(f.path)}`}
-                    className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm hover:text-accent"
+                    className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm hover:underline underline-offset-4"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       {f.encoding === "base64" ? <ImageIcon size={16} weight="bold" className="shrink-0 text-ink-3" aria-hidden /> : <FileIcon size={16} weight="bold" className="shrink-0 text-ink-3" aria-hidden />}

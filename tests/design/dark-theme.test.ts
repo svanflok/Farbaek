@@ -114,9 +114,9 @@ describe("the dark look", () => {
     }
   });
 
-  it("gives the logo its paper at night, and none by day", () => {
-    expect(dark["logo-paper"]).toBe("#fefefe");
-    expect(lightCss).toMatch(/--logo-paper:\s*transparent/);
+  it("gives the black logo a white cut edge, so it is seen on a dark page", () => {
+    const logo = readFileSync("public/brand/farbaek-logo-v3.svg", "utf8");
+    expect(logo).toMatch(/<path fill="#fff" stroke="#fff" stroke-width="\d\d" stroke-linejoin="round"/);
   });
 
   it("tells the browser the same page colours the tokens use", () => {

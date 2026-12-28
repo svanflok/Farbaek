@@ -19,9 +19,9 @@ export function JsonView({ value, label }: { value: unknown; label: string }) {
         </Fragment>,
       );
     } else if (str) {
-      parts.push(<span key={index} className="text-media-cyan">{str}</span>);
+      parts.push(<span key={index} className="text-media-ink">{str}</span>);
     } else if (num || literal) {
-      parts.push(<span key={index} className="text-media-accent">{whole}</span>);
+      parts.push(<span key={index} className="text-media-ink">{whole}</span>);
     }
     last = index + whole.length;
   }

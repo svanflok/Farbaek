@@ -129,7 +129,7 @@ function PairScreen({ state, onPaired, onNearby }: { state: AppState; onPaired: 
   return (
     <main className="pair">
       <form className="card pair-card" onSubmit={(e) => void submit(e)}>
-        <img src="./logo.webp" alt="Farbaek" className="pair-logo" />
+        <img src="./logo.svg" alt="Farbaek" className="pair-logo" />
         <h1>Pair this computer</h1>
         <p className="muted">
           In Farbaek, open the Desktop app page and create a pairing code. Type it here to connect this computer to your workspace. The code works once, for 10 minutes.
@@ -1215,7 +1215,7 @@ export function App() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <img src="./logo.webp" alt="Farbaek" className="sidebar-logo" />
+        <img src="./logo.svg" alt="Farbaek" className="sidebar-logo" />
         <p className="workspace">
           <span className="small muted">Workspace</span>
           <span className="workspace-name">{state.paired.workspaceName}</span>

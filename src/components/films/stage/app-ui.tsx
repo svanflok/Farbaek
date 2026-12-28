@@ -5,8 +5,8 @@
  * used where they render on their own (ApproveBuild, EventRow, ScoreRing,
  * PublishPanel, LiveCheck, RunStatusBadge, the static preview builder);
  * where a part is wired to the server, its markup and copy are mirrored
- * here class for class. The project is a sample: Farbaek's own bakery
- * template, the way a build from it looks.
+ * here class for class. The project is a sample: a cat café that doesn't
+ * exist, and the site written for it (sample-site.ts).
  */
 import {
   ArrowCounterClockwiseIcon,
@@ -19,18 +19,13 @@ import {
   ListChecksIcon,
   SealCheckIcon,
   GlobeIcon,
-  HammerIcon,
-  HouseSimpleIcon,
   MagnifyingGlassIcon,
-  DotsThreeOutlineIcon,
-  CheckSquareOffsetIcon,
-  FolderSimpleIcon,
   PlusIcon,
   ShieldCheckIcon,
 } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { APP_PAGES } from "@/components/app/app-nav";
+import { APP_PAGES, TABS } from "@/components/app/app-nav";
 import { CardTitle } from "@/components/app/primitives";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { ApproveBuild } from "@/components/build/approve-build";
@@ -41,7 +36,6 @@ import { LiveCheck } from "@/components/launch/live-check";
 import { PublishPanel } from "@/components/publish/publish-panel";
 import { ScoreRing } from "@/components/security/score-ring";
 import { StatusBadge, StatusGlyph } from "@/components/ui/status-badge";
-import { TEMPLATES } from "@/content/starters/templates";
 import { FARBAEK_SKILLS } from "@/content/skills";
 import { modelName } from "@/core/billing/model-names";
 import { CHECK_LABELS } from "@/core/security/report";
@@ -50,14 +44,15 @@ import type { RunEventView } from "@/server/cloud-agent/store";
 import type { PublishPanelData } from "@/server/publish/panel";
 import { mix, progress, typed } from "../timeline";
 import { SiteFrame } from "./primitives";
+import { SITE_FILES, SITE_PROMPT } from "./sample-site";
 
 // ------------------------------------------------------------------ sample project
 
 export const SAMPLE = {
-  prompt: "A site for Kiln & Crumb, our bakery and coffee shop in Kandy, with the menu and opening hours.",
-  outcome: "A one-page site for Kiln & Crumb with the menu, opening hours and directions.",
-  project: "Kiln & Crumb",
-  site: "kiln-and-crumb",
+  prompt: SITE_PROMPT,
+  outcome: "A one-page site for Tumblepaw with the cats, the menu and opening hours.",
+  project: "Tumblepaw",
+  site: "tumblepaw",
   domain: "farbaek.si",
   projectId: "00000000-0000-4000-8000-0000000000f1",
   taskId: "00000000-0000-4000-8000-0000000000f2",
@@ -68,9 +63,6 @@ export const SAMPLE = {
 
 /** The trial's plan, by name. */
 export const FILM_TRIAL_PLAN = "Pro";
-
-const template = TEMPLATES.find((t) => t.id === "local-business")!;
-export const SITE_FILES: Record<string, string> = Object.fromEntries(template.files.map((f) => [f.path, f.content]));
 
 /** "Just now" for the product's own relative times, however long a recording takes. */
 const recently = () => new Date(Date.now() - 4000).toISOString();
@@ -110,7 +102,7 @@ export function AppShell({ active, core = "idle", children }: { active: NavKey; 
             return (
               <li key={item.href}>
                 <span className={`flex h-10 items-center gap-3 rounded-full px-3.5 text-[14px] ${on ? "bg-surface font-medium text-ink shadow-e1" : "text-ink-2"}`}>
-                  <item.icon size={20} weight={on ? "fill" : "regular"} className={on ? "text-accent" : ""} aria-hidden />
+                  <item.icon size={20} weight={on ? "fill" : "regular"} aria-hidden />
                   {item.label}
                 </span>
               </li>
@@ -130,16 +122,9 @@ export function AppShell({ active, core = "idle", children }: { active: NavKey; 
   );
 }
 
-const TAB_ICONS: { key: NavKey | "more"; label: string; icon: Icon }[] = [
-  { key: "home", label: "Home", icon: HouseSimpleIcon },
-  { key: "build", label: "Build", icon: HammerIcon },
-  { key: "projects", label: "Projects", icon: FolderSimpleIcon },
-  { key: "approvals", label: "Approvals", icon: CheckSquareOffsetIcon },
-  { key: "more", label: "More", icon: DotsThreeOutlineIcon },
-];
-
 /** The same app on a phone: the header, the page and the tab bar. */
 export function MobileShell({ active, core = "idle", children }: { active: NavKey; core?: CoreMarkState; children: ReactNode }) {
+  const lit = TABS.some((t) => t.href === NAV_HREF[active]) ? NAV_HREF[active] : NAV_HREF.build;
   return (
     <div className="flex h-full flex-col bg-canvas">
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-line bg-canvas/90 px-4">
@@ -151,12 +136,13 @@ export function MobileShell({ active, core = "idle", children }: { active: NavKe
       </header>
       <div className="relative min-h-0 flex-1 overflow-hidden px-4 py-5">{children}</div>
       <nav className="grid h-16 shrink-0 grid-cols-5 border-t border-line bg-surface/95">
-        {TAB_ICONS.map((tab) => {
-          const on = tab.key === active;
+        {TABS.map((tab) => {
+          // As in the app: a project's own page lights Build when it has no tab of its own.
+          const on = tab.href === lit;
           return (
-            <span key={tab.key} className={`flex flex-col items-center justify-center gap-1 text-[11px] ${on ? "font-medium text-accent" : "text-ink-2"}`}>
+            <span key={tab.href} className={`flex flex-col items-center justify-center gap-1 text-[11px] ${on ? "font-medium text-ink" : "text-ink-2"}`}>
               <tab.icon size={24} weight={on ? "fill" : "regular"} aria-hidden />
-              {tab.label}
+              {tab.short}
             </span>
           );
         })}
@@ -247,7 +233,7 @@ export function PlanView({ t, from, approvedAt, compact = false }: { t: number; 
         </PlanSection>
         <PlanSection title="How it will be checked" icon={ListChecksIcon} shown={s(2)}>
           <ul className="grid list-disc gap-1.5 pl-5 text-sm text-ink marker:text-ink-3">
-            {["The menu lists coffee, breakfast and bakes with prices", "Opening hours are on the first screen", "The page reads well on a phone"].map((a) => (
+            {["The menu lists drinks, breakfast and cakes with prices", "Opening hours are on the first screen", "The page reads well on a phone"].map((a) => (
               <li key={a}>{a}</li>
             ))}
           </ul>
@@ -286,7 +272,7 @@ export function PlanView({ t, from, approvedAt, compact = false }: { t: number; 
 // ------------------------------------------------------------------ build
 
 const RUN_STEPS: { at: number; kind: RunEventView["kind"]; payload: Record<string, unknown> }[] = [
-  { at: 0, kind: "model", payload: { text: "I'll write the design plan first, then build the page from the bakery template." } },
+  { at: 0, kind: "model", payload: { text: "I'll write the design plan first, then build the page." } },
   { at: 1100, kind: "tool", payload: { tool: "read_file", target: "DESIGN.md", status: "done" } },
   { at: 2000, kind: "tool", payload: { tool: "write_file", target: "DESIGN.md", status: "done" } },
   { at: 3200, kind: "tool", payload: { tool: "edit_file", target: "index.html", status: "done" } },
@@ -314,7 +300,7 @@ const PHASES: [number, string][] = [
 export function FilmCore({ t, size = 120, done = false }: { t: number; size?: number; done?: boolean }) {
   const a = (t / 1000) * 38;
   return (
-    <svg viewBox="0 0 200 200" width={size} height={size} className={done ? "text-verified" : "text-accent"} aria-hidden>
+    <svg viewBox="0 0 200 200" width={size} height={size} className={done ? "text-verified" : "text-(--accent)"} aria-hidden>
       <defs>
         <radialGradient id="film-core-rim" cx="50%" cy="50%" r="50%">
           <stop offset="62%" stopColor="currentColor" stopOpacity="0.05" />
@@ -391,7 +377,7 @@ export function RunView({ t, from, layout = "wide" }: { t: number; from: number;
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-ink-3">{SAMPLE.project}</p>
-          <h1 className="truncate text-[1.35rem] font-medium tracking-[-0.025em] max-sm:text-[1.1rem]">A site for Kiln &amp; Crumb</h1>
+          <h1 className="truncate text-[1.35rem] font-medium tracking-[-0.025em] max-sm:text-[1.1rem]">A site for Tumblepaw</h1>
         </div>
         <RunStatusBadge status={done ? "finished" : "working"} />
       </div>
@@ -500,7 +486,7 @@ export function PublishView({ t, from, publishAt }: { t: number; from: number; p
     domain: SAMPLE.domain,
     site: live ? { id: "site-1", name: SAMPLE.site, liveDeploymentId: "dep-1", createdAt: recently(), blocked: null } : null,
     address: live ? `https://${SAMPLE.site}.${SAMPLE.domain}` : null,
-    suggestedName: name || "kiln",
+    suggestedName: name || SAMPLE.site,
     live: live ? deployment : null,
     deployments: live ? [deployment] : [],
     block: null,

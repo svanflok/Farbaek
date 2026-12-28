@@ -1,20 +1,30 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { ProductFilmSection } from "@/components/films/film-sections";
 import { AnchorLayout } from "@/components/marketing/anchor-layout";
-import { HomeFaq } from "@/components/marketing/faq";
-import { AlsoSection, Hero, IntelligenceSection, TourSection } from "@/components/marketing/hero";
-import { FinalCall, PricingBand, RailSection, SafeguardsSection } from "@/components/marketing/home-sections";
+import { BuildStory } from "@/components/marketing/home/build-story";
+import { FourSpaces } from "@/components/marketing/home/four-spaces";
+import { HomeHero } from "@/components/marketing/home/home-hero";
+import { LastBox } from "@/components/marketing/home/last-box";
+import { Numbers } from "@/components/marketing/home/numbers";
+import { Questions } from "@/components/marketing/home/questions";
+import { Statement } from "@/components/marketing/home/statement";
+import { WaysToStart } from "@/components/marketing/home/ways-to-start";
 import { HOME_DESCRIPTION, HOME_TITLE, homeStructuredData, jsonLdText } from "@/core/seo/structured-data";
 import { siteUrl } from "@/server/supabase/config";
+import "@/components/marketing/home/home.css";
+
+const SOCIAL = { url: "/media/home/social.jpg", width: 1200, height: 630, alt: "Ask, create and build with Farbaek AI. The Farbaek cat among a sample answer, picture, film and website." };
 
 export const metadata: Metadata = {
   title: { absolute: HOME_TITLE },
   description: HOME_DESCRIPTION,
   alternates: { canonical: "/" },
-  openGraph: { type: "website", url: "/", siteName: "Farbaek", title: HOME_TITLE, description: HOME_DESCRIPTION },
-  twitter: { card: "summary", title: HOME_TITLE, description: HOME_DESCRIPTION },
+  openGraph: { type: "website", url: "/", siteName: "Farbaek", title: HOME_TITLE, description: HOME_DESCRIPTION, images: [SOCIAL] },
+  twitter: { card: "summary_large_image", title: HOME_TITLE, description: HOME_DESCRIPTION, images: [SOCIAL] },
 };
+
+/** The browser's own bar is the page's white too. */
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
 /**
  * Below the first screen, each section is laid out only as it nears the
@@ -27,43 +37,36 @@ function Later({ children }: { children: ReactNode }) {
 }
 
 /**
- * The homepage (ADR 0216; measured against ChatGPT, Antigravity and Claude in docs/research/homepage-references-2026-11.md):
- * Farbaek AI with a message box, then Farbaek AI itself in a window; the tour of the four main spaces; one assistant over many
- * models; the rail of jobs; the recorded build; the safeguards; the specialist spaces in a line; pricing as a band; questions;
- * and the last word, a message box again.
+ * The homepage (ADR 0382, DESIGN.md): pure white, with finished work as its only colour. A box that works beside four pieces
+ * of that work; how a sentence becomes a live site; one promise; the four spaces; what is tested; two ways to start; the
+ * questions people ask; and the box again.
  */
 export default function HomePage() {
   return (
-    <>
+    <div data-home>
       {/* Facts for search engines, from a fixed object; jsonLdText escapes "<" so it can't close the tag. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(homeStructuredData(siteUrl())) }} />
       <AnchorLayout />
-      <Hero />
-      <TourSection />
+      <HomeHero />
+      <BuildStory />
       <Later>
-        <IntelligenceSection />
+        <Statement />
       </Later>
       <Later>
-        <RailSection />
+        <FourSpaces />
       </Later>
       <Later>
-        <ProductFilmSection />
+        <Numbers />
       </Later>
       <Later>
-        <SafeguardsSection />
+        <WaysToStart />
       </Later>
       <Later>
-        <AlsoSection />
+        <Questions />
       </Later>
       <Later>
-        <PricingBand />
+        <LastBox />
       </Later>
-      <Later>
-        <HomeFaq />
-      </Later>
-      <Later>
-        <FinalCall />
-      </Later>
-    </>
+    </div>
   );
 }

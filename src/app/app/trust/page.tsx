@@ -27,7 +27,7 @@ const KIND: Record<TrustNodeKind, { word: string; icon: Icon }> = {
 function NodeName({ node }: { node: TrustNode }) {
   const k = KIND[node.kind];
   return (
-    <Link href={`?node=${encodeURIComponent(node.id)}#focus`} className="inline-flex min-h-11 min-w-0 items-center gap-2 font-medium text-ink hover:text-accent">
+    <Link href={`?node=${encodeURIComponent(node.id)}#focus`} className="inline-flex min-h-11 min-w-0 items-center gap-2 font-medium text-ink hover:underline underline-offset-4">
       <k.icon size={16} weight="bold" className="shrink-0 text-ink-3" aria-hidden />
       <span className="min-w-0 break-words">{node.label}</span>
       {node.inactive ? <StatusBadge status="off" label="Inactive" /> : null}

@@ -118,7 +118,7 @@ export function ShapePanel(props: {
                   return (
                     <tr key={s.leg} className={`border-b border-line last:border-0 ${on ? "bg-canvas-2" : ""}`}>
                       <td className="p-0">
-                        <button type="button" aria-pressed={on} onClick={() => props.onPart(on ? null : { entity, ref, leg: s.leg })} className="min-h-10 w-full px-2.5 text-left font-medium text-ink hover:text-accent pointer-coarse:min-h-11">
+                        <button type="button" aria-pressed={on} onClick={() => props.onPart(on ? null : { entity, ref, leg: s.leg })} className="min-h-10 w-full px-2.5 text-left font-medium text-ink hover:underline underline-offset-4 pointer-coarse:min-h-11">
                           {s.from.name} to {s.to.name}
                         </button>
                       </td>

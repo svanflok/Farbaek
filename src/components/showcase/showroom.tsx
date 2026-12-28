@@ -16,19 +16,19 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { SHOWCASE } from "@/content/showcase";
 import { ConceptComposition, StageMotionContext } from "./mockups";
 
-/** Halo One's finishes: the swatches really recolour the drawing. */
-const FINISHES = [
-  { name: "Graphite", hex: "#2b2d33" },
-  { name: "Mist", hex: "#c9ced6" },
-  { name: "Sage", hex: "#8fa58b" },
-  { name: "Ember", hex: "#c2410c" },
+/** Halo One's backdrops: the swatches really recolour the photograph's backdrop. */
+const BACKDROPS = [
+  { name: "Sun", hex: "#f9c80e" },
+  { name: "Lagoon", hex: "#1fbfc4" },
+  { name: "Sky", hex: "#4a8dff" },
+  { name: "Coral", hex: "#ff7a59" },
 ];
 
 export function Showroom() {
   const router = useRouter();
   const reduce = useReducedMotion() ?? false;
   const [active, setActive] = useState(0);
-  const [finish, setFinish] = useState(FINISHES[0]!);
+  const [backdrop, setBackdrop] = useState(BACKDROPS[0]!);
   const [handedOff, setHandedOff] = useState<string | null>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const stage = useRef<HTMLDivElement>(null);
@@ -120,7 +120,7 @@ export function Showroom() {
       </div>
 
       <div id="showcase-panel" role="tabpanel" aria-labelledby={`showcase-tab-${concept.id}`} className="grid min-w-0 gap-5">
-        {/* The stage: a picture of the concept, with the one live control (Halo One's finishes) laid over it. */}
+        {/* The stage: a picture of the concept, with the one live control (Halo One's backdrops) laid over it. */}
         <div
           ref={stage}
           onPointerMove={onPointer}
@@ -137,30 +137,30 @@ export function Showroom() {
                 className="pointer-events-none absolute inset-0"
                 exit={reduce ? { opacity: 0, transition: { duration: 0.1 } } : { opacity: 0, scale: 0.985, transition: { duration: 0.18 } }}
               >
-                <ConceptComposition concept={concept} finish={finish.hex} />
+                <ConceptComposition concept={concept} backdrop={backdrop.hex} />
               </motion.div>
             </AnimatePresence>
           </StageMotionContext.Provider>
 
           {concept.id === "product" ? (
-            <div role="group" aria-label="Try a finish" className="absolute bottom-[6%] left-[6%] flex items-center gap-2 rounded-full bg-surface/90 p-1.5 pr-3 shadow-e2 ring-1 ring-line backdrop-blur-sm">
-              {FINISHES.map((f) => (
+            <div role="group" aria-label="Try a backdrop" className="absolute bottom-[6%] left-[6%] flex items-center gap-2 rounded-full bg-surface/90 p-1.5 shadow-e2 sm:pr-3 ring-1 ring-line backdrop-blur-sm">
+              {BACKDROPS.map((f) => (
                 <button
                   key={f.name}
                   type="button"
-                  onClick={() => setFinish(f)}
-                  aria-pressed={finish.name === f.name}
-                  aria-label={`${f.name} finish`}
+                  onClick={() => setBackdrop(f)}
+                  aria-pressed={backdrop.name === f.name}
+                  aria-label={`${f.name} backdrop`}
                   className="grid tap size-10 place-items-center rounded-full transition-transform duration-150 active:scale-95"
                 >
                   <span
-                    className={`size-6 rounded-full ring-1 ring-ink/15 transition-[box-shadow] duration-200 ${finish.name === f.name ? "shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--ink)]" : ""}`}
+                    className={`size-6 rounded-full ring-1 ring-ink/15 transition-[box-shadow] duration-200 ${backdrop.name === f.name ? "shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--ink)]" : ""}`}
                     style={{ background: f.hex }}
                   />
                 </button>
               ))}
-              <span className="ml-1 text-sm font-medium text-ink" aria-live="polite">
-                {finish.name}
+              <span className="ml-1 text-sm font-medium text-ink max-sm:sr-only" aria-live="polite">
+                {backdrop.name}
               </span>
             </div>
           ) : null}

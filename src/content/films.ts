@@ -49,7 +49,7 @@ export const FILMS = {
   build: {
     id: "build",
     title: "One build, start to finish",
-    summary: "A sample bakery website goes from one sentence to a checked, published and confirmed live site in Farbaek.",
+    summary: "A sample cat café's website goes from one sentence to a checked, published and confirmed live site in Farbaek.",
     durationMs: 58_000,
     formats: { landscape: LANDSCAPE, portrait: PORTRAIT },
     posterAtMs: 1_800,
@@ -81,7 +81,7 @@ export const FILMS = {
   "clip-plan": {
     id: "clip-plan",
     title: "A plan you approve",
-    summary: "The plan card for a sample bakery site: goal, limits, design and skills, then Approve and build.",
+    summary: "The plan card for a sample cat café's site: goal, limits, design and skills, then Approve and build.",
     durationMs: 10_000,
     formats: { clip: CLIP },
     posterAtMs: 2_600,
@@ -91,7 +91,7 @@ export const FILMS = {
   "clip-agent": {
     id: "clip-agent",
     title: "The agent at work",
-    summary: "The agent's steps stream in while the sample bakery site takes shape in the preview.",
+    summary: "The agent's steps stream in while the sample cat café's site takes shape in the preview.",
     durationMs: 10_000,
     formats: { clip: CLIP },
     posterAtMs: 3_800,

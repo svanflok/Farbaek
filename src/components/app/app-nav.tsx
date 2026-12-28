@@ -368,7 +368,8 @@ export function SidebarNav({ helpUnread = 0, level: saved }: { helpUnread?: numb
   );
 }
 
-const TABS: NavItem[] = [...TAB_ITEMS, MORE_PLACE];
+/** The phone's five tabs. The recorded films draw the same ones. */
+export const TABS: readonly NavItem[] = [...TAB_ITEMS, MORE_PLACE];
 
 /** The phone's More page: every other page, each with one plain line saying what it's for. */
 /**

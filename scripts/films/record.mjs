@@ -132,7 +132,8 @@ async function formatsOf(browser, id) {
   return formats;
 }
 
-const browser = await chromium.launch({ executablePath: chromePath(), headless: true, args: ["--force-color-profile=srgb", "--hide-scrollbars"] });
+// Chrome gives a sandboxed preview its own process, and that process doesn't hear the film's 2x scale: the site came out at half size. Here it stays with its page.
+const browser = await chromium.launch({ executablePath: chromePath(), headless: true, args: ["--force-color-profile=srgb", "--hide-scrollbars", "--disable-features=IsolateSandboxedIframes"] });
 try {
   for (const id of ids.length ? ids : FILMS) {
     const formats = (await formatsOf(browser, id)).filter((f) => !onlyFormat || f === onlyFormat);

@@ -130,16 +130,17 @@ function GoogleTag({ id }: { id: string }) {
   );
 }
 
+/** On a phone held sideways (`short`) it stands in the corner: a bar across the bottom would cover half of what is on screen. Where scripts are off it is not shown: analytics never runs there, and its buttons would do nothing. */
 function ChoiceBar({ current }: { current: AnalyticsChoice | null }) {
   return (
     <section
       aria-label="Cookies"
       data-hide-for-keyboard
-      className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto max-w-3xl rounded-md bg-surface/90 p-3 shadow-e3 ring-1 ring-line backdrop-blur-md motion-safe:animate-[usage-in_260ms_cubic-bezier(0.16,1,0.3,1)_both] sm:bottom-5 sm:rounded-lg sm:py-2.5 sm:pl-5 sm:pr-2.5"
+      className="noscript:hidden fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto max-w-3xl rounded-md bg-surface/90 p-3 shadow-e3 ring-1 ring-line backdrop-blur-md motion-safe:animate-[usage-in_260ms_cubic-bezier(0.16,1,0.3,1)_both] sm:bottom-5 sm:rounded-lg sm:py-2.5 sm:pl-5 sm:pr-2.5 short:bottom-3 short:left-auto short:mx-0 short:w-56 short:rounded-md short:p-3"
     >
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-5">
-        <p className="flex min-w-0 flex-1 items-start gap-2.5 text-label leading-snug text-ink-2 sm:items-center sm:gap-3 sm:text-sm sm:leading-relaxed">
-          <CookieIcon size={16} weight="bold" className="mt-0.5 shrink-0 text-ink-2 sm:mt-0" aria-hidden />
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-5 short:flex-col short:items-stretch short:gap-2.5">
+        <p className="flex min-w-0 flex-1 items-start gap-2.5 text-sm leading-snug text-ink-2 sm:items-center sm:gap-3 sm:leading-relaxed short:items-start short:leading-snug">
+          <CookieIcon size={16} weight="bold" className="mt-0.5 shrink-0 text-ink-2 sm:mt-0 short:hidden" aria-hidden />
           <span>
             {current === "allowed"
               ? "Analytics cookies are on for this browser."
@@ -147,15 +148,15 @@ function ChoiceBar({ current }: { current: AnalyticsChoice | null }) {
                 ? "Analytics cookies are off for this browser."
                 : "We use analytics cookies to see which pages are useful. Nothing is collected unless you accept."}{" "}
             <Link href="/privacy#cookies" className="whitespace-nowrap font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
-              Learn more
+              Cookie details
             </Link>
           </span>
         </p>
-        <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex">
-          <button type="button" onClick={() => choose("declined")} className={buttonClasses("secondary", "sm", "w-full sm:w-auto sm:px-5")}>
+        <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex short:grid">
+          <button type="button" onClick={() => choose("declined")} className={buttonClasses("secondary", "sm", "w-full sm:w-auto sm:px-5 short:w-full short:px-3")}>
             Decline
           </button>
-          <button type="button" onClick={() => choose("allowed")} className={buttonClasses("primary", "sm", "w-full sm:w-auto sm:px-5")}>
+          <button type="button" onClick={() => choose("allowed")} className={buttonClasses("primary", "sm", "w-full sm:w-auto sm:px-5 short:w-full short:px-3")}>
             Accept
           </button>
         </div>

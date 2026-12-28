@@ -3,7 +3,8 @@
 /**
  * The showroom's concept compositions (ADR 0031). Each concept has its own
  * arrangement of frames, drawn in HTML and SVG and sized in container units
- * (cqw), so a composition scales with the stage like a picture. Frames use
+ * (cqw), so a composition scales with the stage like a picture. Products and
+ * film stills are photographs from Pixabay, kept in ./pictures. Frames use
  * Farbaek's tokens; what's inside them uses the concept's own palette, set
  * as --s-* variables on the composition.
  *
@@ -12,9 +13,14 @@
  * reduced motion.
  */
 import { motion, useTransform, type MotionValue } from "motion/react";
+import Image from "next/image";
 import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { swatch, type ShowcaseConcept } from "@/content/showcase";
-import { Handbag, Headphones, KumoCloud, Ring, Sticker } from "./art";
+import { KumoCloud, Ring, Sticker } from "./art";
+import bag from "./pictures/bag.webp";
+import headphones from "./pictures/headphones.webp";
+import lake from "./pictures/lake.webp";
+import stills from "./pictures/stills.webp";
 
 export interface StageMotion {
   mx: MotionValue<number>;
@@ -198,8 +204,10 @@ function Gallery() {
             </div>
             <div className="relative grid h-full place-items-center">
               <span className="absolute inset-x-[6%] top-[4%] h-[80%] rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.95),rgba(255,255,255,0))]" />
-              <Handbag className="relative z-10 mt-[2cqw] w-[66%] motion-safe:animate-[showcase-sway_7s_ease-in-out_infinite]" />
-              <span className="absolute bottom-[16%] h-[8%] w-[62%] rounded-[50%] bg-[linear-gradient(#d4d6da,#bfc2c7)] shadow-[0_1.5cqw_2cqw_-1cqw_rgba(0,0,0,0.25)]" />
+              <div className="relative w-[96%]">
+                <span className="absolute -bottom-[5%] left-0 h-[13%] w-[64%] rounded-[50%] bg-[radial-gradient(closest-side,rgba(22,23,26,0.34),transparent)]" />
+                <Image src={bag} alt="" sizes="(min-width: 1024px) 28vw, 40vw" className="relative h-auto w-full" />
+              </div>
             </div>
           </div>
         </Browser>
@@ -207,14 +215,14 @@ function Gallery() {
       <Layer depth={1.6} order={1} style={{ right: "5%", top: "13%", width: "21%", aspectRatio: "9 / 19.5" }}>
         <Phone>
           <div className="relative h-[52%] bg-[radial-gradient(closest-side,#ffffff,var(--s-surface))]">
-            <Handbag className="absolute inset-x-[12%] top-[14%] w-[76%]" />
+            <Image src={bag} alt="" sizes="(min-width: 1024px) 14vw, 20vw" className="absolute left-[10%] top-[34%] h-auto w-[86%]" />
           </div>
           <div className="px-[1.6cqw] pt-[1.2cqw]">
             <p className="text-[0.75cqw] tracking-[0.3em] text-[var(--s-muted)]">MAISON ORE</p>
             <p className="mt-[0.4cqw] text-[1.6cqw] font-medium tracking-[-0.02em]">The Arc Bag</p>
-            <p className="mt-[0.2cqw] font-mono text-[0.95cqw] text-[var(--s-muted)]">Graphite · $1,450</p>
+            <p className="mt-[0.2cqw] font-mono text-[0.95cqw] text-[var(--s-muted)]">Citron · $1,450</p>
             <div className="mt-[1cqw] flex gap-[0.6cqw]">
-              {["#16171a", "#9db7cc", "#b8bbc0"].map((c, i) => (
+              {["#f2df2b", "#16171a", "#b8bbc0"].map((c, i) => (
                 <span key={c} className={`size-[1.4cqw] rounded-full ${i === 0 ? "ring-[0.15cqw] ring-[var(--s-ink)]" : ""}`} style={{ background: c }} />
               ))}
             </div>
@@ -230,13 +238,8 @@ function Gallery() {
 /* Afterglow: a title sequence, a running film strip.                  */
 /* ------------------------------------------------------------------ */
 
-const STILLS = [
-  "radial-gradient(circle at 50% 70%, #ffd27a 0 12%, transparent 13%), linear-gradient(#ff9a5a, #7a2048 70%, #2a0a18)",
-  "repeating-linear-gradient(90deg, rgba(255,90,170,0.55) 0 6%, transparent 6% 14%, rgba(80,220,255,0.5) 14% 17%, transparent 17% 26%), linear-gradient(#0d1b3d, #3b0f4f)",
-  "repeating-linear-gradient(170deg, rgba(255,255,255,0.35) 0 2%, transparent 2% 9%), linear-gradient(#a7d8e8, #1d5f8a)",
-  "radial-gradient(ellipse at 30% 100%, #c2603a 0 40%, transparent 41%), radial-gradient(ellipse at 80% 110%, #a54a2a 0 45%, transparent 46%), linear-gradient(#f6c177, #e58f4f)",
-  "radial-gradient(circle at 72% 28%, #f5f1d0 0 8%, transparent 9%), linear-gradient(#0f2a20, #04110c)",
-];
+/** Five photographs in one file, side by side: the strip shows one at a time. */
+const STILLS = [0, 25, 50, 75, 100];
 
 function Cinema() {
   const frames = [...STILLS, ...STILLS];
@@ -244,7 +247,8 @@ function Cinema() {
     <>
       <Layer depth={0.5} order={0} style={{ left: "3%", top: "6%", width: "94%", height: "76%" }}>
         <Browser url="afterglowfest.org" dark>
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_-10%,var(--s-support),transparent_65%)]" />
+          <Image src={lake} alt="" fill sizes="(min-width: 1024px) 50vw, 90vw" className="object-cover object-[50%_70%]" />
+          <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(42,10,24,0.94),rgba(42,10,24,0.62)_34%,rgba(42,10,24,0.1)_62%,rgba(42,10,24,0.5))]" />
           <div className="absolute inset-x-[2cqw] top-[1.2cqw] flex justify-between">
             {Array.from({ length: 26 }, (_, i) => (
               <span
@@ -262,8 +266,8 @@ function Cinema() {
           </div>
           <div className="absolute inset-x-0 bottom-[1.6cqw] overflow-hidden bg-black/60 py-[0.9cqw]">
             <div className="flex w-max gap-[0.8cqw] motion-safe:animate-[showcase-marquee_28s_linear_infinite]">
-              {frames.map((bg, i) => (
-                <span key={i} className="relative h-[8.4cqw] w-[13cqw] shrink-0 rounded-[0.3cqw]" style={{ background: bg }}>
+              {frames.map((at, i) => (
+                <span key={i} className="relative h-[8.4cqw] w-[13cqw] shrink-0 rounded-[0.3cqw] bg-[length:500%_100%]" style={{ backgroundImage: `url(${stills.src})`, backgroundPosition: `${at}% 0` }}>
                   <span className="absolute inset-0 rounded-[0.3cqw] bg-[linear-gradient(transparent_60%,rgba(0,0,0,0.35))]" />
                 </span>
               ))}
@@ -286,46 +290,42 @@ function Cinema() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Halo One: a product that leans toward you; finishes you can try.    */
+/* Halo One: one studio photograph, on a backdrop you choose.          */
 /* ------------------------------------------------------------------ */
 
-function Product({ finish }: { finish: string }) {
+function Product({ backdrop }: { backdrop: string }) {
   const ctx = useContext(StageMotionContext)!;
-  const rotateY = useTransform(ctx.mx, (v) => v * 26);
-  const rotateX = useTransform(ctx.my, (v) => v * -16);
+  const x = useTransform(ctx.mx, (v) => `${v * -2.4}%`);
+  const y = useTransform(ctx.my, (v) => `${v * -2}%`);
   return (
     <>
       <Layer depth={0.3} order={0} style={{ left: "3%", top: "5%", width: "94%", height: "90%" }}>
-        <div className="relative h-full w-full overflow-hidden rounded-[1.6cqw] bg-[var(--s-surface)] text-[var(--s-ink)] shadow-e2 ring-1 ring-line">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_42%_48%,#ffffff,transparent_55%)]" />
-          <div className="absolute left-[3cqw] top-[2.6cqw]">
-            <p className="text-[3.8cqw] font-semibold leading-none tracking-[-0.045em]">Halo One</p>
-            <p className="mt-[0.6cqw] text-[1.1cqw] text-[var(--s-ink)]/60">Wireless, over-ear</p>
+        <div className="relative isolate h-full w-full overflow-hidden rounded-[1.6cqw] text-[var(--s-ink)] shadow-e2 ring-1 ring-line">
+          {/* The photograph leans a little against the pointer, so it is a little larger than its frame. */}
+          <motion.div className="absolute -inset-[4%]" style={{ x, y }}>
+            <Image src={headphones} alt="" fill sizes="(min-width: 1024px) 60vw, 95vw" className="object-cover object-[70%_50%]" />
+          </motion.div>
+          {/* Changes the hue and nothing else: the black headphones have none, so only the backdrop turns, with its light. */}
+          <div className="absolute inset-0 mix-blend-hue transition-colors duration-300" style={{ background: backdrop }} />
+          <div className="absolute left-[4cqw] top-[4cqw]">
+            <p className="text-[6.4cqw] font-semibold leading-[0.95] tracking-[-0.05em]">
+              Halo
+              <br />
+              One
+            </p>
+            <p className="mt-[1.2cqw] text-[1.5cqw] font-medium">Wireless, over-ear</p>
           </div>
-          <div className="absolute right-[3cqw] top-[3cqw] text-right">
-            <p className="font-mono text-[1.6cqw] font-semibold">$349</p>
-            <span className="mt-[0.8cqw] inline-block rounded-full bg-[var(--s-accent)] px-[1.6cqw] py-[0.7cqw] text-[1cqw] font-semibold text-white">Add to cart</span>
-          </div>
-          <ul className="absolute right-[3cqw] top-[40%] grid gap-[1.6cqw] font-mono text-[1cqw]">
-            {["40 h battery", "Adaptive noise control", "212 g"].map((s) => (
-              <li key={s} className="flex items-center gap-[0.8cqw]">
-                <span className="h-[0.1cqw] w-[5cqw] bg-[var(--s-ink)]/30" />
-                <span className="size-[0.6cqw] rounded-full bg-[var(--s-accent)]" />
-                {s}
-              </li>
-            ))}
+          <ul className="absolute left-[4cqw] top-[55%] grid gap-[0.5cqw] text-[1.3cqw] font-medium">
+            <li>40 h battery</li>
+            <li>Adaptive noise control</li>
+            <li>212 g</li>
           </ul>
         </div>
       </Layer>
-      <Layer depth={1.2} order={1} style={{ left: "20%", top: "14%", width: "46%", height: "76%" }}>
-        <div className="relative h-full w-full [perspective:120cqw]">
-          <div className="absolute inset-[6%] rounded-full border-[0.18cqw] border-dashed border-[var(--s-ink)]/25 [transform:rotateX(72deg)] motion-safe:animate-[showcase-orbit_18s_linear_infinite]" />
-          {/* A contact shadow drawn as a gradient: a drop-shadow filter trips WebKit bug 314999 on iOS (ADR 0055). */}
-          <div aria-hidden className="absolute inset-x-[16%] bottom-[3%] h-[10%] rounded-[50%] bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--s-ink)_26%,transparent),transparent)]" />
-          {/* At rest under reduced motion, as the pointer is ignored; one style for the server and the client. */}
-          <motion.div className="relative h-full w-full" style={{ rotateY, rotateX, transformStyle: "preserve-3d" }}>
-            <Headphones finish={finish} className="h-full w-full" />
-          </motion.div>
+      <Layer depth={1.4} order={1} style={{ right: "7%", bottom: "9%" }}>
+        <div className="flex items-center gap-[1.6cqw] rounded-full bg-[var(--s-ink)] py-[0.7cqw] pl-[2cqw] pr-[0.7cqw] text-white shadow-e3">
+          <span className="text-[1.5cqw] font-medium">$349</span>
+          <span className="rounded-full bg-white px-[1.6cqw] py-[0.8cqw] text-[1.2cqw] font-semibold text-[var(--s-ink)]">Add to cart</span>
         </div>
       </Layer>
     </>
@@ -664,12 +664,12 @@ function Fullstack() {
 }
 
 /** The composition for one concept, in its own palette. */
-export function ConceptComposition({ concept, finish }: { concept: ShowcaseConcept; finish: string }) {
+export function ConceptComposition({ concept, backdrop }: { concept: ShowcaseConcept; backdrop: string }) {
   const body = {
     specimen: <Specimen />,
     gallery: <Gallery />,
     cinema: <Cinema />,
-    product: <Product finish={finish} />,
+    product: <Product backdrop={backdrop} />,
     workspace: <Workspace />,
     pocket: <Pocket />,
     mascot: <Mascot />,

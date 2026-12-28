@@ -7,10 +7,11 @@
  * animates on its own.
  */
 import { ArrowClockwiseIcon, CaretLeftIcon, CaretRightIcon, LockSimpleIcon } from "@phosphor-icons/react";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { buildStaticSrcdoc } from "@/core/workspace/static-preview";
 import { linear, progress } from "../timeline";
 import { noteFrameLoaded, noteFrameMounted } from "./frames";
+import { useSitePictures } from "./site-pictures";
 
 /** Farbaek's window as a browser shows it: the address bar, then the app. */
 export function AppWindow({ width, height, address = "www.farbaek.com/app", children }: { width: number; height: number; address?: string; children: ReactNode }) {
@@ -50,8 +51,8 @@ export function PhoneFrame({ width, height, children }: { width: number; height:
   );
 }
 
-/** Lets the film scroll a sandboxed preview: the page listens for one message, and jumps without smoothing. */
-const SCROLL_LISTENER = "<script>addEventListener(\"message\",function(e){var y=e.data&&e.data.__filmScroll;if(typeof y===\"number\")window.scrollTo({top:y,behavior:\"instant\"});});</script>";
+/** Lets the film scroll a sandboxed preview: the page listens for one message, and jumps without smoothing. It says when its fonts are drawn, so no frame is shot before its words are there. */
+const SCROLL_LISTENER = "<script>addEventListener(\"load\",function(){document.fonts.ready.then(function(){parent.postMessage({__filmReady:true},\"*\");});});addEventListener(\"message\",function(e){var y=e.data&&e.data.__filmScroll;if(typeof y===\"number\")window.scrollTo({top:y,behavior:\"instant\"});});</script>";
 
 /**
  * A static site rendered by Farbaek's own preview builder, in a locked-down
@@ -61,13 +62,21 @@ const SCROLL_LISTENER = "<script>addEventListener(\"message\",function(e){var y=
 export function SiteFrame({ files, scrollY = 0, height, className = "", phone }: { files: Record<string, string>; scrollY?: number; height: number; className?: string; phone?: { width: number } }) {
   // On a phone, the site is laid out at a real phone's width (375px) and drawn smaller, so its mobile layout shows.
   const scale = phone ? phone.width / 375 : 1;
-  const doc = (buildStaticSrcdoc(files, "index.html") ?? "") + SCROLL_LISTENER;
+  const doc = (buildStaticSrcdoc(files, "index.html", useSitePictures()) ?? "") + SCROLL_LISTENER;
   const frame = useRef<HTMLIFrameElement | null>(null);
   const latest = useRef(scrollY);
   useLayoutEffect(() => {
     latest.current = scrollY;
     frame.current?.contentWindow?.postMessage({ __filmScroll: scrollY }, "*");
   }, [scrollY]);
+  useEffect(() => {
+    const heard = (e: MessageEvent) => {
+      const el = frame.current;
+      if (el && e.source === el.contentWindow && (e.data as { __filmReady?: boolean } | null)?.__filmReady) noteFrameLoaded(el);
+    };
+    window.addEventListener("message", heard);
+    return () => window.removeEventListener("message", heard);
+  }, []);
   return (
     <div className={`relative overflow-hidden bg-surface ${className}`} style={{ height }}>
       <iframe
@@ -80,7 +89,6 @@ export function SiteFrame({ files, scrollY = 0, height, className = "", phone }:
         }}
         onLoad={(e) => {
           e.currentTarget.contentWindow?.postMessage({ __filmScroll: latest.current }, "*");
-          noteFrameLoaded(e.currentTarget);
         }}
         className={phone ? "absolute left-0 top-0 border-0" : "absolute inset-0 h-full w-full border-0"}
         style={phone ? { width: 375, height: height / scale, transform: `scale(${scale})`, transformOrigin: "0 0" } : undefined}

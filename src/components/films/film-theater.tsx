@@ -82,7 +82,7 @@ function ChapterRail({
                 className="group grid min-h-11 w-full grid-cols-[2px_1fr] gap-x-4 rounded-sm py-2 pr-2 text-left"
               >
                 <span aria-hidden className="relative overflow-hidden rounded-full bg-line">
-                  <span className="absolute inset-0 origin-top bg-accent" style={{ transform: `scaleY(var(--f${i}, 0))` }} />
+                  <span className="absolute inset-0 origin-top bg-ink" style={{ transform: `scaleY(var(--f${i}, 0))` }} />
                 </span>
                 <span className="flex items-baseline justify-between gap-3">
                   <span className={`font-medium transition-colors duration-200 ${current ? "text-ink" : "text-ink-3 group-hover:text-ink-2"}`}>{c.label}</span>
@@ -91,7 +91,7 @@ function ChapterRail({
               {current && c.tryIt ? (
                 <a
                   href={c.tryIt.href}
-                  className="group/try ml-[18px] mt-1 inline-flex min-h-11 items-center gap-2 rounded-full pr-2 text-sm font-medium text-accent motion-safe:animate-[usage-in_260ms_cubic-bezier(0.16,1,0.3,1)_both]"
+                  className="group/try ml-[18px] mt-1 inline-flex min-h-11 items-center gap-2 rounded-full pr-2 text-sm font-medium text-ink motion-safe:animate-[usage-in_260ms_cubic-bezier(0.16,1,0.3,1)_both]"
                 >
                   {c.tryIt.label}
                   <ArrowRightIcon size={14} weight="bold" aria-hidden className="transition-transform duration-200 group-hover/try:translate-x-0.5" />
@@ -113,10 +113,10 @@ function ChapterRail({
                 onClick={() => onSeek(c.start)}
                 aria-current={current ? "step" : undefined}
                 className={`relative isolate flex min-h-11 w-full items-center justify-center overflow-hidden rounded-full px-3 text-sm font-medium ring-1 transition-colors duration-200 ${
-                  current ? "bg-surface text-ink ring-accent" : "bg-surface text-ink-2 ring-line"
+                  current ? "bg-surface text-ink ring-ink" : "bg-surface text-ink-2 ring-line"
                 }`}
               >
-                <span aria-hidden className="absolute inset-0 -z-10 origin-left bg-accent/10" style={{ transform: `scaleX(var(--f${i}, 0))` }} />
+                <span aria-hidden className="absolute inset-0 -z-10 origin-left bg-ink/5" style={{ transform: `scaleX(var(--f${i}, 0))` }} />
                 {c.label}
               </button>
             </li>
@@ -292,7 +292,7 @@ export function FilmTheater({ id, poster, rail = "right" }: { id: FilmId; poster
                   aria-label={`${film.title}. ${FILM_LABEL}`}
                   aria-keyshortcuts="Space K ArrowLeft ArrowRight J L C F"
                   aria-describedby={captionId}
-                  className={`relative bg-canvas outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset ${
+                  className={`relative bg-canvas outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-inset ${
                     formats.includes("portrait") ? "aspect-[4/5] sm:aspect-[16/10]" : "aspect-[16/10]"
                   }`}
                 >
@@ -388,13 +388,13 @@ export function FilmTheater({ id, poster, rail = "right" }: { id: FilmId; poster
                   {looping ? (
                     <p id={captionId} className="flex min-h-[2.75rem] flex-wrap items-center gap-x-3 text-body leading-snug text-ink-2">
                       Playing as a silent loop.
-                      <button type="button" onClick={play} className="inline-flex min-h-11 items-center gap-1.5 rounded-full font-medium text-accent">
+                      <button type="button" onClick={play} className="inline-flex min-h-11 items-center gap-1.5 rounded-full font-medium text-ink">
                         <ClosedCaptioningIcon size={16} weight="bold" aria-hidden /> Play with captions
                       </button>
                     </p>
                   ) : captions ? (
                     <p id={captionId} className="min-h-[2.75rem] text-body leading-snug text-ink" aria-hidden>
-                      <span className="mr-2 text-label font-medium text-accent">{caption.label}</span>
+                      <span className="mr-2 text-label font-medium text-ink">{caption.label}</span>
                       {caption.caption}
                     </p>
                   ) : (
@@ -431,14 +431,14 @@ export function FilmTheater({ id, poster, rail = "right" }: { id: FilmId; poster
                         onInput={(e) => seekTo(Number(e.currentTarget.value))}
                         className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
                       />
-                      <div aria-hidden className="flex w-full gap-[3px] rounded-full peer-hover:[&>span]:h-1.5 peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-4 peer-focus-visible:ring-offset-surface">
+                      <div aria-hidden className="flex w-full gap-[3px] rounded-full peer-hover:[&>span]:h-1.5 peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-4 peer-focus-visible:ring-offset-surface">
                         {chapters.map((c, i) => (
                           <span
                             key={c.id}
                             className="relative h-1 overflow-hidden rounded-full bg-line transition-[height] duration-150"
                             style={{ flexGrow: (chapters[i + 1]?.start ?? duration) - c.start, flexBasis: 0 }}
                           >
-                            <span className="absolute inset-0 origin-left bg-accent" style={{ transform: `scaleX(var(--f${i}, 0))` }} />
+                            <span className="absolute inset-0 origin-left bg-ink" style={{ transform: `scaleX(var(--f${i}, 0))` }} />
                           </span>
                         ))}
                       </div>

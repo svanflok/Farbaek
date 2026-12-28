@@ -21,8 +21,8 @@ const noSubscribe = () => () => undefined;
 
 const TOKEN_CLASS: Record<TokenKind, string> = {
   plain: "",
-  keyword: "text-accent",
-  type: "text-accent",
+  keyword: "text-(--accent)",
+  type: "text-(--accent)",
   string: "text-accent-2",
   number: "text-accent-2",
   comment: "italic text-ink-3",

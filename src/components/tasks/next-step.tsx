@@ -13,7 +13,7 @@ import { BEZEL } from "@/components/ui/surfaces";
 // state; the spinner turns while work is live.
 const TONES: Record<NextStepTone, { icon: Icon; weight: "fill" | "bold"; word: string; className: string }> = {
   action: { icon: ArrowCircleRightIcon, weight: "fill", word: "Your turn", className: "text-accent" },
-  working: { icon: CircleNotchIcon, weight: "bold", word: "In progress", className: "text-info" },
+  working: { icon: CircleNotchIcon, weight: "bold", word: "In progress", className: "text-ink-2" },
   done: { icon: CheckCircleIcon, weight: "fill", word: "Done", className: "text-verified" },
   problem: { icon: WarningCircleIcon, weight: "fill", word: "Needs attention", className: "text-failed" },
   idle: { icon: InfoIcon, weight: "fill", word: "For your information", className: "text-ink-2" },

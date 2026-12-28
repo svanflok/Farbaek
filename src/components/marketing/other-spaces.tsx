@@ -24,7 +24,7 @@ export function OtherSpaces({ current }: { current: Space["id"] }) {
                   href={s.page}
                   className="group flex h-full flex-col rounded-md border border-line bg-surface p-5 shadow-e1 transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:shadow-e2"
                 >
-                  <span className="flex size-10 items-center justify-center rounded-full bg-canvas-2 text-ink-2 ring-1 ring-line transition-colors duration-200 group-hover:text-accent">
+                  <span className="flex size-10 items-center justify-center rounded-full bg-canvas-2 text-ink-2 ring-1 ring-line transition-colors duration-200 group-hover:underline underline-offset-4">
                     <SpaceIcon size={20} aria-hidden />
                   </span>
                   <span className="mt-4 text-title-4 font-medium tracking-[-0.01em] text-ink">{s.name}</span>

@@ -687,7 +687,7 @@ function EmptyState({ onPick, demo }: { onPick: (s: (typeof SUGGESTIONS)[number]
           under reduced motion. He leans toward the pointer and hops when pressed. Sized by the screen's height, and on a
           laptop's shorter window each suggestion is its icon and its name on one line, so everything here and the message box fit. */}
       <div className="mx-auto w-[clamp(7.5rem,22svh,12.5rem)]">
-        <HeroVisual sizes="200px" />
+        <HeroVisual />
       </div>
       <h1 className={`relative mt-1 ${FOCUSED_TITLE}`}>What can I help you with?</h1>
       <p className="mx-auto mt-2 max-w-md text-body leading-relaxed text-ink-2">Think freely. Create boldly. Get more done with Farbaek.</p>

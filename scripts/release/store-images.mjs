@@ -23,7 +23,7 @@ const sharp = require(require.resolve("sharp", { paths: [dirname(require.resolve
 const TOKENS = { canvas: "#fbfbfc", surface: "#ffffff", ink: "#121317", ink2: "#474c56", ink3: "#636975", line: "#e4e7ec", accent: "#2450f0", accent2: "#0a6e85" };
 
 const dataUri = (file, type) => `data:${type};base64,${readFileSync(join(root, file)).toString("base64")}`;
-const LOGO = dataUri("public/brand/farbaek-logo-v2.webp", "image/webp");
+const LOGO = dataUri("public/brand/farbaek-logo-v3.svg", "image/svg+xml");
 
 const IOS = {
   dir: "desktop/release/store-ios",

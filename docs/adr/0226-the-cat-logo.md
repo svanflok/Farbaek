@@ -1,6 +1,6 @@
 # ADR 0226: The black cat is the logo
 
-- **Status:** accepted (stage 210, 2026-11-22)
+- **Status:** accepted (stage 210, 2026-11-22); the artwork and its paper are replaced by ADR 0383 (2026-12-28)
 - **Builds on:** ADR 0008 (White Signal), ADR 0052 (phone performance), ADR 0055 (no filters), ADR 0056 (the Loom), ADR 0213 (Chat's Dark)
 - **Changes:** the logo rule in ADR 0008 and CLAUDE.md ("no plate, frame or filter"), and replaces the artwork ADR 0007 and ADR 0217 describe (the cat knight)
 

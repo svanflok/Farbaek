@@ -86,7 +86,7 @@ export function WalletCard({ card, serverNow }: { card: WalletCardData; serverNo
         {card.facts.length ? (
           <ul className="grid gap-1 text-sm" aria-label="What the checks found">
             {card.facts.map((f) => (
-              <li key={f.kind} className={`flex items-start gap-2 ${f.kind === "escalated" ? "text-approval" : FACT_CLS[f.tone]}`}>
+              <li key={f.kind} className={`flex items-start gap-2 ${f.kind === "escalated" ? "font-medium text-ink" : FACT_CLS[f.tone]}`}>
                 {FACT_ICON[f.kind]}
                 <span>{f.label}</span>
               </li>

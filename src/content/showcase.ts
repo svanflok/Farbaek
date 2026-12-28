@@ -1,7 +1,7 @@
 /**
  * The homepage showroom (ADR 0031): eight concepts that show the range of
- * what people can ask Farbaek to build. They are concept mockups drawn in
- * code for this page, not live products, and the page says so. Each has its
+ * what people can ask Farbaek to build. They are concept mockups made for
+ * this page, not live products, and the page says so. Each has its
  * own design read, the way a build's DESIGN.md does, and a prompt the
  * visitor can hand to the build box.
  *
@@ -62,12 +62,12 @@ export const SHOWCASE: readonly ShowcaseConcept[] = [
     palette: [
       { name: "Gallery silver", hex: "#e6e7e9", role: "surface" },
       { name: "Graphite", hex: "#16171a", role: "ink" },
-      { name: "Frost", hex: "#9db7cc", role: "accent" },
+      { name: "Citron", hex: "#f2df2b", role: "accent" },
       { name: "Steel", hex: "#6e737c", role: "muted" },
     ],
     type: "Wide-tracked capitals for the name, quiet sentence case for everything else.",
-    signature: "One product per screen, lit like a sculpture on a plinth.",
-    alt: "A luxury leather goods store: an editorial page with a handbag lit on a plinth, and a phone showing the same bag's product page with an Add to bag button.",
+    signature: "One product per screen, the only colour in the room.",
+    alt: "A luxury leather goods store: a silver page with one bright yellow shoulder bag, and a phone showing the same bag's product page with an Add to bag button.",
   },
   {
     id: "cinema",
@@ -92,18 +92,18 @@ export const SHOWCASE: readonly ShowcaseConcept[] = [
     category: "Product launch",
     name: "Halo One",
     kind: "Website",
-    line: "Headphones you can turn, recolour and inspect before you buy.",
-    prompt: "A product page for my headphones with a 3D view people can turn, colour options and the specs",
-    skills: ["3D and depth", "Shop and product pages", "Motion and interaction"],
+    line: "A headphone launch shot like a magazine cover, in a colour you choose.",
+    prompt: "A product page for my headphones with one big studio photo, backdrop colours people can change, and the specs",
+    skills: ["Shop and product pages", "Brand identity", "Motion and interaction"],
     palette: [
-      { name: "Studio grey", hex: "#edeff2", role: "surface" },
+      { name: "Sun", hex: "#f9c80e", role: "accent" },
       { name: "Carbon", hex: "#15171b", role: "ink" },
-      { name: "Ultra orange", hex: "#ff6a13", role: "accent" },
+      { name: "White", hex: "#ffffff", role: "surface" },
       { name: "Mist", hex: "#c9ced6", role: "support" },
     ],
     type: "A precise grotesk with tabular figures for the specs.",
-    signature: "A product that leans toward you, with finishes you can try on the spot.",
-    alt: "A headphone product presentation: the headphones float inside an orbit ring with spec callouts, and four finish swatches change their colour.",
+    signature: "One photograph fills the page, and its backdrop changes colour when you ask.",
+    alt: "A headphone launch page: black over-ear headphones photographed on a bright backdrop, the name Halo One in large type, three specs and an Add to cart button. Four swatches change the backdrop's colour.",
   },
   {
     id: "workspace",

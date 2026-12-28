@@ -1,4 +1,4 @@
-import { ChatTextIcon, CheckCircleIcon, ClipboardTextIcon, HammerIcon, SealCheckIcon, WarningCircleIcon } from "@phosphor-icons/react/ssr";
+import { ChatTextIcon, CheckCircleIcon, ClipboardTextIcon, CubeIcon, SealCheckIcon, WarningCircleIcon } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 const NEXT_STEPS: { icon: Icon; title: string; body: string }[] = [
   { icon: ChatTextIcon, title: "Describe it", body: "One sentence is enough: what it is and who it's for." },
   { icon: ClipboardTextIcon, title: "Approve the plan", body: "Farbaek drafts what it will build and how it will check it. Nothing starts until you approve." },
-  { icon: HammerIcon, title: "The agent builds it", body: "In the cloud, on Farbaek's AI, with Farbaek's design standard. You can message it while it works." },
+  { icon: CubeIcon, title: "The agent builds it", body: "In the cloud, on Farbaek's AI, with Farbaek's design standard. You can message it while it works." },
   { icon: SealCheckIcon, title: "Review, apply, publish", body: "See every change before it lands, then put a static site live at its own address." },
 ];
 

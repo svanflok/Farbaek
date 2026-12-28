@@ -104,7 +104,7 @@ export function VideoWindow() {
         <p className="text-sm leading-relaxed text-ink">A slow push-in on a lighthouse at dawn as waves roll against the rocks</p>
         <div className="flex flex-wrap gap-1.5">
           {["Wide", "8 seconds", "With sound", "Cinematic"].map((c, i) => (
-            <span key={c} className={`rounded-full px-2.5 py-1 text-xs font-medium ${i === 3 ? "bg-spark-aqua/10 text-spark-aqua" : "bg-canvas-2 text-ink-2"}`}>
+            <span key={c} className={`rounded-full px-2.5 py-1 text-xs font-medium ${i === 3 ? "bg-spark-aqua/10 text-ink" : "bg-canvas-2 text-ink-2"}`}>
               {c}
             </span>
           ))}
@@ -143,8 +143,8 @@ export function VideoWindow() {
 
 export function BuildWindow() {
   return (
-    <Frame title="Build" note="Recorded from Farbaek's interface: the agent building a sample bakery site." tone="var(--color-spark-leaf)">
-      <Image src="/films/clip-agent/clip.jpg" alt="Farbaek's build screen: the agent's steps on the left, the sample bakery site taking shape in the preview on the right." fill sizes="(min-width: 1024px) 46rem, 92vw" className="object-cover object-top" />
+    <Frame title="Build" note="Recorded from Farbaek's interface: the agent building a sample cat café's site." tone="var(--color-spark-leaf)">
+      <Image src="/films/clip-agent/clip.jpg" alt="Farbaek's build screen: the agent's steps on the left, the sample cat café's site taking shape in the preview on the right." fill sizes="(min-width: 1024px) 46rem, 92vw" className="object-cover object-top" />
     </Frame>
   );
 }

@@ -100,7 +100,7 @@ export function FeatureFilms({ features }: { features: Feature[] }) {
                   </li>
                 ))}
               </ul>
-              <a href={f.link.href} className="group mt-5 inline-flex min-h-11 items-center gap-2 self-start rounded-full text-sm font-medium text-accent">
+              <a href={f.link.href} className="group mt-5 inline-flex min-h-11 items-center gap-2 self-start rounded-full text-sm font-medium text-ink">
                 {f.link.label}
                 <ArrowRightIcon size={14} weight="bold" aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5" />
               </a>
@@ -134,7 +134,7 @@ export function FeatureFilms({ features }: { features: Feature[] }) {
                 onClick={() => show(i)}
                 aria-current={i === active ? "true" : undefined}
                 className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium capitalize ring-1 transition-colors duration-200 ${
-                  i === active ? "bg-surface text-ink shadow-e1 ring-accent" : "text-ink-3 ring-line hover:text-ink-2"
+                  i === active ? "bg-surface text-ink shadow-e1 ring-ink" : "text-ink-3 ring-line hover:text-ink-2"
                 }`}
               >
                 {f.label}

@@ -130,7 +130,7 @@ export function EventRow({ e, latest }: { e: RunEventView; latest: boolean }) {
     );
   } else if (e.kind === "approval") {
     icon = ShieldWarningIcon;
-    tone = "text-approval";
+    tone = "text-ink";
     body = (
       <p className="text-sm">
         Asked to run <span className="break-all font-mono text-label text-ink">{str(p.display)}</span>

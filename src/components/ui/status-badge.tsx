@@ -35,12 +35,12 @@ export const STATUS_KINDS: Record<Status, Kind> = {
   verified: { label: "Verified", icon: CheckCircleIcon, weight: "fill", className: "text-ink border-line-2", mark: "text-verified" },
   /** Finished, without a proof behind it. */
   done: { label: "Done", icon: CheckCircleIcon, weight: "fill", className: "text-ink-2 border-line-2" },
-  /** A person has to decide or act: the brand's blue is "your turn". */
-  approval: { label: "Waiting for approval", icon: ClockUserIcon, weight: "fill", className: "text-approval border-approval/35 bg-approval/[0.06]" },
+  /** A person has to decide or act: the mark's blue is "your turn", its words are plain (ADR 0385). */
+  approval: { label: "Waiting for approval", icon: ClockUserIcon, weight: "fill", className: "text-ink border-approval/35 bg-approval/[0.06]", mark: "text-approval" },
   /** Waiting on someone else, or on a system. */
-  pending: { label: "Waiting", icon: ClockIcon, weight: "fill", className: "text-info border-info/30" },
+  pending: { label: "Waiting", icon: ClockIcon, weight: "fill", className: "text-ink-2 border-info/30", mark: "text-info" },
   /** Work going on now. */
-  working: { label: "Working", icon: CircleNotchIcon, weight: "bold", className: "text-info border-info/30" },
+  working: { label: "Working", icon: CircleNotchIcon, weight: "bold", className: "text-ink-2 border-info/30", mark: "text-info" },
   /** Look at it before going on; nobody has to decide. */
   attention: { label: "Needs a look", icon: WarningCircleIcon, weight: "fill", className: "text-caution border-caution/35" },
   /** Stopped for now, and can go on. */
@@ -54,7 +54,7 @@ export const STATUS_KINDS: Record<Status, Kind> = {
   /** Ended without a result, or switched off. */
   off: { label: "Off", icon: MinusCircleIcon, weight: "fill", className: "text-ink-3 border-line-2 border-dashed" },
   /** A neutral fact. */
-  info: { label: "Info", icon: InfoIcon, weight: "fill", className: "text-info border-info/30" },
+  info: { label: "Info", icon: InfoIcon, weight: "fill", className: "text-ink-2 border-info/30", mark: "text-info" },
   /** Sample or practice data. */
   simulated: { label: "Sample", icon: EyeIcon, weight: "fill", className: "text-simulated border-line-2 bg-surface-raised" },
 };
