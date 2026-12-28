@@ -107,7 +107,15 @@ describe("plan catalog", () => {
     // About $0.36 on Sonnet 5.5 and 2.4 cents on Haiku 5.5, with the 30% tokenizer allowance.
     expect(sampleSessionUnits("claude-sonnet-5-5") * USD_PER_UNIT).toBeCloseTo(0.357, 2);
     expect(sampleSessionUnits("claude-haiku-5-5") * USD_PER_UNIT).toBeCloseTo(0.024, 3);
-    expect(costUsd("claude-opus-5-5", { inputTokens: 1_000_000, outputTokens: 0 })).toBe(4);
+    // Opus 5.6 and 5.5 cost the same. Opus 5 and 4.8 cost more, and answer only what Opus 5.6 declined. Each id finds its own price,
+    // with or without a date at its end: "claude-opus-5" is the beginning of the two newer ones (ADR 0386).
+    const million = { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheWriteTokens: 1_000_000, cacheReadTokens: 1_000_000 };
+    for (const [id, cost] of [["claude-opus-5-6", 29.2], ["claude-opus-5-5", 29.2], ["claude-opus-5", 36.75], ["claude-opus-4-8", 36.75]] as const) {
+      for (const said of [id, `${id}-20261201`, `${id}@20261201`]) {
+        expect(rateFor(said).id, said).toBe(id);
+        expect(costUsd(said, million), said).toBeCloseTo(cost, 6);
+      }
+    }
     // Sonnet 5 answers what Sonnet 5.5 declined, at its own price, and never takes a Sonnet 5.5 id for its own.
     for (const id of ["claude-sonnet-5", "claude-sonnet-5-20260630"]) expect(rateFor(id).id, id).toBe("claude-sonnet-5");
     for (const id of ["claude-sonnet-5-5", "claude-sonnet-5-5-20260901"]) expect(rateFor(id).id, id).toBe("claude-sonnet-5-5");

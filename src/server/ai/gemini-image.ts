@@ -13,7 +13,7 @@
  * - The bytes are untrusted: the caller checks they're an image before
  *   saving them (core/workspace/images.ts).
  */
-import type { DraftFailure, ProviderUsage } from "./contract-drafter";
+import type { ProviderFailure, ProviderUsage } from "./contract-drafter";
 
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -28,7 +28,7 @@ export type AspectRatio = (typeof ASPECT_RATIOS)[number];
 
 export type ImageOutcome =
   | { ok: true; bytes: Uint8Array; mimeType: string; usage: ProviderUsage }
-  | { ok: false; failure: DraftFailure; usage: ProviderUsage | null };
+  | { ok: false; failure: ProviderFailure; usage: ProviderUsage | null };
 
 export interface ImageGenerator {
   model: string;

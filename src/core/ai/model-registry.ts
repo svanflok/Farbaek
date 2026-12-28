@@ -67,7 +67,11 @@ const FACTS: Record<ModelId, Facts> = {
   // Only where Anthropic hands it a question Sonnet 5.5 declined.
   "claude-sonnet-5": { provider: "anthropic", makes: "text", roles: [], note: "Only when Anthropic hands it a question Sonnet 5.5 declined", priceReadOn: "2026-12-19" },
   // Opus and Fable answer only when a person picks them in Chat (ADR 0377).
-  "claude-opus-5-5": { provider: "anthropic", makes: "text", roles: ["chat"], priceReadOn: null },
+  "claude-opus-5-6": { provider: "anthropic", makes: "text", roles: ["chat"], priceReadOn: "2026-12-28" },
+  // Opus 5.6 took its place (ADR 0386): kept so older answers and usage keep their name and price.
+  "claude-opus-5-5": { provider: "anthropic", makes: "text", roles: [], note: "Only when Anthropic hands it a question Opus 5.6 declined", priceReadOn: "2026-12-28" },
+  "claude-opus-5": { provider: "anthropic", makes: "text", roles: [], note: "Only when Anthropic hands it a question Opus 5.6 declined", priceReadOn: "2026-12-28" },
+  "claude-opus-4-8": { provider: "anthropic", makes: "text", roles: [], note: "Only when Anthropic hands it a question Opus 5.6 declined", priceReadOn: "2026-12-28" },
   "claude-fable-5-1": { provider: "anthropic", makes: "text", roles: ["chat"], priceReadOn: null },
   "gemini-3.5-flash-lite": { provider: "gemini", makes: "text", roles: ["build"], priceReadOn: null },
   "gemini-3.8-flash": { provider: "gemini", makes: "text", roles: ["build"], priceReadOn: null },

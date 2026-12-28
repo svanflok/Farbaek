@@ -8,7 +8,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { LensSuggestionSchema, type LensRequest, type LensSuggestionOutput } from "@/core/realityloop/lens-suggestion";
+import { draftFailure } from "./claude-status";
 import type { DraftFailure, ProviderUsage } from "./contract-drafter";
+import { wholeAnswer } from "./whole-answer";
 
 export const LENS_MAPPER_SYSTEM_PROMPT = `You help a person review a code change for Farbaek. You get the change's contract (its outcome and acceptance criteria, each with an id) and the change's hunks as JSON. For each hunk, name the one clause it most directly serves, or "none".
 
@@ -58,16 +60,11 @@ export function createAnthropicLensMapper(options: { model: string; effort?: "lo
           cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
           cacheReadTokens: u.cache_read_input_tokens ?? 0,
         };
-        if (message.stop_reason === "refusal") return { ok: false, failure: "REFUSED", usage };
-        if (message.stop_reason === "max_tokens" || !message.parsed_output) return { ok: false, failure: "INCOMPLETE", usage };
-        return { ok: true, output: message.parsed_output, usage };
+        const answer = wholeAnswer(message);
+        if (!answer.ok) return { ...answer, usage };
+        return { ok: true, output: answer.output, usage };
       } catch (error) {
-        if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionTimeoutError) {
-          return { ok: false, failure: "PROVIDER_BUSY", usage: null };
-        }
-        if (error instanceof Anthropic.APIError || error instanceof Anthropic.APIUserAbortError) return { ok: false, failure: "PROVIDER_ERROR", usage: null };
-        if (error instanceof Anthropic.AnthropicError) return { ok: false, failure: "INCOMPLETE", usage: null };
-        return { ok: false, failure: "PROVIDER_ERROR", usage: null };
+        return { ok: false, failure: draftFailure(error), usage: null };
       }
     },
   };

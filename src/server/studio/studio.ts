@@ -20,7 +20,7 @@ import {
   type StudioItem,
   type StudioVideoRequest,
 } from "@/core/studio/studio";
-import type { DraftFailure, ProviderUsage } from "@/server/ai/contract-drafter";
+import type { ProviderFailure, ProviderUsage } from "@/server/ai/contract-drafter";
 import type { AspectRatio, ImageGenerator } from "@/server/ai/gemini-image";
 import type { StudioImageEngine } from "@/server/ai/openai-image";
 import type { VideoEngine } from "@/server/ai/gemini-video";
@@ -248,7 +248,7 @@ export async function prepareImages(deps: StudioDeps, input: { orgId: string; us
       const spent: ProviderUsage[] = [];
       let made = 0;
       const one = async (index: number) => {
-        let outcome: { ok: true; data: string; mime: string; usage: ProviderUsage } | { ok: false; failure: DraftFailure | "BLOCKED"; usage: ProviderUsage | null };
+        let outcome: { ok: true; data: string; mime: string; usage: ProviderUsage } | { ok: false; failure: ProviderFailure | "BLOCKED"; usage: ProviderUsage | null };
         if (engine.kind === "openai") {
           outcome = await deps.openai!.make(
             { prompt, width: shape.width, height: shape.height, quality, format: request.format, transparent: request.transparent, references: references.map((r) => ({ mime: r.mime, data: r.data })), safetyId: deps.safetyId },

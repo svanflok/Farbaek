@@ -3,6 +3,7 @@
 - **Status:** accepted (stage 368, 2026-12-19)
 - **Changes:** ADR 0021 (a model for each step), ADR 0158 (a first build on Free writes with Sonnet, its later changes with Haiku), ADR 0215 and ADR 0220 (Chat's ladder between Claude and OpenAI, with GPT-6 Luna first), ADR 0222 (the search planner's model and time), and what the second check uses when only Claude is connected.
 - **Follows:** ADR 0376, which did the same for Survey Studio.
+- **Changed by:** ADR 0386. The Opus a person can pick is Claude Opus 5.6 since stage 373.
 
 ## Context
 

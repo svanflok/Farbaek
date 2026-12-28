@@ -28,6 +28,7 @@ const FAILURE_WORDS: Record<DraftFailure, string> = {
   INCOMPLETE: "The output was cut off or didn't match the proposal shape.",
   PROVIDER_BUSY: "Anthropic was busy or timed out.",
   PROVIDER_ERROR: "The call failed.",
+  RETENTION_OFF: "Anthropic refused this model until Farbaek's account has 30-day data retention on. Turn it on in the Claude Console, under Data retention.",
 };
 
 /** What a canary would cost at most, at list price: both models, every sample task, full output. */

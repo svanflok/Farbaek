@@ -8,6 +8,8 @@
  */
 import { approxTokens, reserveUnits } from "@/core/billing/rate-card";
 import { acceptSecondCheck, checkerModel, secondCheckRequest, type SecondCheckResult } from "@/core/trust/second-check";
+import { failureCode } from "@/server/ai/claude-status";
+import { RETENTION_OFF_WORDS } from "@/server/ai/contract-drafter";
 import { SECOND_CHECK_SYSTEM_PROMPT, secondCheckMessage, type SecondChecker } from "@/server/ai/second-checker";
 import { platformModels } from "@/server/platform/state";
 import { refundUsage, reserveUsage, resolvePlan, settleUsage, type AiUsageDeps } from "./ai-usage";
@@ -29,6 +31,7 @@ const FAILURES = {
   INCOMPLETE: "The second check came back incomplete, so it wasn't counted. Try again.",
   PROVIDER_BUSY: "The AI provider is busy, so it wasn't counted. Try again in a minute.",
   PROVIDER_ERROR: "The second check didn't finish, so it wasn't counted. Try again.",
+  RETENTION_OFF: RETENTION_OFF_WORDS,
 } as const;
 
 export interface SecondCheckers {
@@ -83,7 +86,7 @@ export async function runSecondCheck(deps: Deps, checkers: SecondCheckers, input
   }
   if (!outcome.ok) {
     await refundUsage(deps, { orgId: input.orgId, entryId: reserved.value.entryId, usage: outcome.usage, reason: "failed" });
-    return fail(outcome.failure === "PROVIDER_BUSY" ? "AI_BUSY" : outcome.failure === "REFUSED" ? "AI_REFUSED" : "AI_INCOMPLETE", FAILURES[outcome.failure]);
+    return fail(failureCode(outcome.failure), FAILURES[outcome.failure]);
   }
   await settleUsage(deps, { orgId: input.orgId, entryId: reserved.value.entryId, usage: outcome.usage });
 

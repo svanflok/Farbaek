@@ -25,6 +25,48 @@ describe("Claude adapter", () => {
     expect(step).toEqual({ text: "Reading.", toolCalls: [{ id: "toolu_1", name: "read_file", input: { path: "a" } }], stop: "tool_use", usage: { inputTokens: 1010, outputTokens: 20 }, model: "claude-opus-5-5" });
     expect(toModelStep(message([], "refusal")).stop).toBe("refusal");
     expect(toModelStep(message([], "model_context_window_exceeded")).stop).toBe("context_full");
+    // A reply that never came to fit a tool's form: not one the loop runs calls from (ADR 0386).
+    expect(toModelStep(message([{ type: "tool_use", id: "toolu_1", name: "read_file", input: {} }], "schema_enforcement_failed")).stop).toBe("other");
+  });
+
+  it("only ever adds to the conversation, so no thinking block is refused for a history that changed (ADR 0386)", async () => {
+    const thinking = (n: number) => ({ type: "thinking", thinking: "", signature: `sig-${n}`, a_field_from_later: n });
+    const replies = [1, 2, 3].map((n) => message([thinking(n), { type: "tool_use", id: `toolu_${n}`, name: "read_file", input: { path: `f${n}` } }], "tool_use"));
+    const own: Record<string, unknown>[] = [];
+    const ownClient = { messages: { stream: (params: Record<string, unknown>) => (own.push(structuredClone(params)), { finalMessage: async () => replies[own.length - 1]! }) } } as unknown as Anthropic;
+    const farbaek: Record<string, unknown>[] = [];
+    const farbaekClient = {
+      modelStep: async (r: ModelStepRequest) => {
+        farbaek.push(structuredClone(r) as unknown as Record<string, unknown>);
+        const m = replies[farbaek.length - 1]!;
+        return { message: { id: m.id, model: m.model, content: m.content as { type: string }[], stop_reason: m.stop_reason, usage: { input_tokens: 1, output_tokens: 1 } }, routedModel: m.model, note: null, usage: { percent: null } };
+      },
+    };
+    const runs = [
+      { requests: own, conversation: createAnthropicToolModel({ client: ownClient, model: "claude-opus-5-6" }).begin({ system: "sys", message: "brief", tools }) },
+      { requests: farbaek, conversation: createFarbaekToolModel({ client: farbaekClient, taskId: "t1", effort: "deep" }).begin({ system: "sys", message: "brief", tools }) },
+    ];
+    for (const { requests, conversation } of runs) {
+      await conversation.send({});
+      await conversation.send({ toolResults: [{ id: "toolu_1", content: "one", isError: false }] });
+      await conversation.send({ toolResults: [{ id: "toolu_2", content: "two", isError: true }], text: "A note from the person." });
+      for (let i = 1; i < requests.length; i += 1) {
+        const before = requests[i - 1]!;
+        const after = requests[i]!;
+        const earlier = before.messages as unknown[];
+        expect((after.messages as unknown[]).slice(0, earlier.length)).toEqual(earlier);
+        expect((after.messages as unknown[])[earlier.length]).toEqual({ role: "assistant", content: replies[i - 1]!.content });
+        expect([after.system, after.tools]).toEqual([before.system, before.tools]);
+      }
+    }
+  });
+
+  it("asks with nothing Opus 5.6 refuses, and says how hard to think", async () => {
+    let sent: Record<string, unknown> = {};
+    const client = { messages: { stream: (params: Record<string, unknown>) => ((sent = params), { finalMessage: async () => message([{ type: "text", text: "Done." }], "end_turn") }) } } as unknown as Anthropic;
+    await createAnthropicToolModel({ client, model: "claude-opus-5-6" }).begin({ system: "sys", message: "brief", tools }).send({});
+    for (const refused of ["temperature", "top_p", "top_k", "tool_choice"]) expect(sent, refused).not.toHaveProperty(refused);
+    expect(sent).toMatchObject({ thinking: { type: "adaptive" }, output_config: { effort: "medium" } });
   });
 
   it("keeps the assistant's content unchanged and sends tool results first", async () => {

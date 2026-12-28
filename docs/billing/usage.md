@@ -10,7 +10,10 @@ Internal reference (ADR 0020). People never see units: they see the share of thi
 | --- | --- | --- | --- | --- | --- |
 | Claude Haiku 5.5 | $0.10 | $0.50 | $0.125 | $0.01 | 5x for any request whose prompt is over 100K tokens. Not used since stage 368 (ADR 0377) |
 | Claude Sonnet 5.5 | $2 | $10 | $2.50 | $0.10 | |
-| Claude Opus 5.5 | $4 | $20 | $5 | $0.20 | |
+| Claude Opus 5.6 | $4 | $20 | $5 | $0.20 | A person's own pick in Chat, from Pro up (ADR 0386). Read 2026-12-28 |
+| Claude Opus 5.5 | $4 | $20 | $5 | $0.20 | Until stage 373 the pick Opus 5.6 is now; may answer what Opus 5.6 declines. Read 2026-12-28 |
+| Claude Opus 5 | $5 | $25 | $6.25 | $0.50 | Only when Anthropic hands it a question Opus 5.6 declined. Read 2026-12-28 |
+| Claude Opus 4.8 | $5 | $25 | $6.25 | $0.50 | The same. Read 2026-12-28 |
 | Claude Fable 5.1 | $10 | $50 | $12.50 | $0.25 | |
 | Gemini 3.5 Flash-Lite | $0.30 | $2.50 | | $0.03 | |
 | Gemini 3.8 Flash | $1.50 | $7.50 | | $0.15 | 2027 price (doubles 2027-01-01) |

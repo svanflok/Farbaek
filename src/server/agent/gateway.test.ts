@@ -3,7 +3,7 @@ import type { BillingSnapshot } from "@/core/billing/trial";
 import type { TaskState } from "@/core/realityloop/task-machine";
 import { worstStepUnits } from "@/core/agent/run-cap";
 import { approxTokens } from "@/core/billing/rate-card";
-import { STEP_MAX_OUTPUT_TOKENS, STEP_MIN_OUTPUT_TOKENS, callModel, stepReserveUnits, type GatewayCallResult, type GatewayDeps, type GatewayModel, type GatewayRequest } from "./gateway";
+import { ModelCallBody, STEP_MAX_OUTPUT_TOKENS, STEP_MIN_OUTPUT_TOKENS, callModel, stepReserveUnits, type GatewayCallResult, type GatewayDeps, type GatewayModel, type GatewayRequest } from "./gateway";
 import type { AgentIdentity } from "./service";
 
 const TASK = "22222222-2222-4222-8222-222222222222";
@@ -177,10 +177,33 @@ describe("one model step through the gateway", () => {
     expect(later - first).toBeLessThan(100);
   });
 
+  it("hands a conversation on exactly as it came, fields it doesn't know included, since a changed thinking block is refused (ADR 0386)", () => {
+    const content = [
+      { type: "thinking", thinking: "", signature: "sig", a_field_from_later: 1 },
+      { type: "redacted_thinking", data: "x", another: true },
+      { type: "text", text: "Reading.", citations: null },
+      { type: "tool_use", id: "tu_1", name: "read_file", input: { path: "a" }, caller: { type: "direct" } },
+    ];
+    const messages = [{ role: "user", content: [{ type: "text", text: "brief" }] }, { role: "assistant", content }, { role: "user", content: [{ type: "tool_result", tool_use_id: "tu_1", content: "file", is_error: false }] }];
+    expect(ModelCallBody.parse(body({ messages })).messages).toEqual(messages);
+  });
+
   it("refunds refusals and provider failures in full", async () => {
     const refused = fakeDeps();
     expect(await callModel(refused.deps, fakeModel(reply({ stop: "refusal" })), agent, body())).toMatchObject({ ok: true, value: { message: { stop_reason: "refusal" } } });
     expect(refused.calls[1]!.input).toMatchObject({ status: "refunded", refundReason: "failed" });
+
+    // A reply that never came to fit a tool's form is thrown away by the agent, so it isn't charged either (ADR 0386).
+    const unfit = fakeDeps();
+    expect(await callModel(unfit.deps, fakeModel(reply({ stop: "schema_enforcement_failed" })), agent, body())).toMatchObject({ ok: true });
+    expect(unfit.calls[1]!.input).toMatchObject({ status: "refunded", refundReason: "failed" });
+
+    // A model the account may not use: the reason and where to put it right, never "try again".
+    const retention = fakeDeps();
+    const turnedAway = await callModel(retention.deps, fakeModel({ ok: false, failure: "RETENTION_OFF" }), agent, body());
+    expect(turnedAway).toMatchObject({ ok: false, code: "AI_UNAVAILABLE", message: expect.stringContaining("Data retention") });
+    expect(turnedAway.ok ? "" : turnedAway.message).not.toMatch(/try again/i);
+    expect(retention.calls[1]!.input).toMatchObject({ status: "refunded" });
 
     const busy = fakeDeps();
     expect(await callModel(busy.deps, fakeModel({ ok: false, failure: "PROVIDER_BUSY" }), agent, body())).toMatchObject({ ok: false, status: 503, code: "AI_BUSY", message: expect.stringContaining("didn't count") });

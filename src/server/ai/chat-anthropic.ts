@@ -6,8 +6,10 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { log } from "@/server/observability/log";
-import type { ProviderUsage } from "./contract-drafter";
+import type { DraftFailure, ProviderUsage } from "./contract-drafter";
 import { TITLE_OUTPUT_TOKENS, TITLE_PROMPT, type ChatInputMessage, type ChatModel, type ChatOutcome } from "./chat-model";
+import { noteClaudeFailed, noteModelAnswered, offReason } from "./claude-status";
+import { finished } from "./whole-answer";
 
 function fallbackParams(model: string): { betas: ["server-side-fallback-2026-07-01"]; fallbacks: "default" } | Record<string, never> {
   return model.startsWith("claude-haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" };
@@ -66,7 +68,8 @@ interface StreamUsage {
 
 const toUsage = (u: StreamUsage): ProviderUsage => ({ model: u.model, inputTokens: u.input, outputTokens: u.output, cacheWriteTokens: u.cacheWrite, cacheReadTokens: u.cacheRead });
 
-function failureOf(error: unknown): "PROVIDER_BUSY" | "PROVIDER_ERROR" | "INCOMPLETE" {
+function failureOf(error: unknown): DraftFailure {
+  if (offReason(error) === "retention") return "RETENTION_OFF";
   if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionTimeoutError || error instanceof Anthropic.APIConnectionError) return "PROVIDER_BUSY";
   if (error instanceof Anthropic.BadRequestError) return "INCOMPLETE";
   return "PROVIDER_ERROR";
@@ -77,7 +80,9 @@ function logFailure(model: string, error: unknown) {
   log("error", "anthropic.chat_failed", { model, status: api?.status ?? null, requestId: api?.requestID ?? null, message: api ? api.message.slice(0, 300) : error instanceof Error ? error.name : "unknown" });
 }
 
-export function createAnthropicChat(client: Anthropic = new Anthropic({ maxRetries: 1, timeout: 600_000 })): ChatModel {
+/** `own` is the workspace's own client (ADR 0125); without one, this is Farbaek's account. */
+export function createAnthropicChat(own?: Anthropic): ChatModel {
+  const client = own ?? new Anthropic({ maxRetries: 1, timeout: 600_000 });
   return {
     provider: "anthropic",
     async stream(request, handlers, signal): Promise<ChatOutcome> {
@@ -124,11 +129,15 @@ export function createAnthropicChat(client: Anthropic = new Anthropic({ maxRetri
           cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
           cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
         };
-        const stop = message.stop_reason === "refusal" ? "refusal" : message.stop_reason === "max_tokens" ? "length" : "end";
+        // Anything but a finish or a refusal is an answer cut short: its own limit, or the model's whole window (ADR 0386).
+        const stop = message.stop_reason === "refusal" ? "refusal" : finished(message.stop_reason) ? "end" : "length";
+        if (!own) noteModelAnswered(request.model);
         return { ok: true, stop, usage: final };
       } catch (error) {
         const aborted = signal.aborted || error instanceof Anthropic.APIUserAbortError;
         if (!aborted) logFailure(request.model, error);
+        // Kept for Office Space's Health page, since every other model still answers and would hide it.
+        if (!own && offReason(error) === "retention") noteClaudeFailed(error, "chat", request.model);
         return { ok: false, failure: aborted ? "PROVIDER_ERROR" : failureOf(error), usage: started ? toUsage(usage) : null, aborted };
       }
     },

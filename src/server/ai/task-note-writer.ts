@@ -7,7 +7,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { TaskNoteOutputSchema, type NoteKind, type TaskNoteOutput, type TaskNoteRequest } from "@/core/realityloop/modes";
+import { draftFailure } from "./claude-status";
 import type { DraftFailure, ProviderUsage } from "./contract-drafter";
+import { wholeAnswer } from "./whole-answer";
 
 const RULES = `Rules:
 - Base everything on the task, contract and files you were given. Name the file in "path" when a point is about one; use null otherwise.
@@ -66,15 +68,11 @@ export function createAnthropicTaskNoteWriter(options: { model: string; client?:
           cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
           cacheReadTokens: u.cache_read_input_tokens ?? 0,
         };
-        if (message.stop_reason === "refusal") return { ok: false, failure: "REFUSED", usage };
-        if (message.stop_reason === "max_tokens" || !message.parsed_output) return { ok: false, failure: "INCOMPLETE", usage };
-        return { ok: true, output: message.parsed_output, usage };
+        const answer = wholeAnswer(message);
+        if (!answer.ok) return { ...answer, usage };
+        return { ok: true, output: answer.output, usage };
       } catch (error) {
-        if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionTimeoutError) {
-          return { ok: false, failure: "PROVIDER_BUSY", usage: null };
-        }
-        if (error instanceof Anthropic.APIError || error instanceof Anthropic.APIUserAbortError) return { ok: false, failure: "PROVIDER_ERROR", usage: null };
-        return { ok: false, failure: "INCOMPLETE", usage: null };
+        return { ok: false, failure: draftFailure(error), usage: null };
       }
     },
   };

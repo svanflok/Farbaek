@@ -10,6 +10,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import type { GatewayCallResult, GatewayModel, GatewayRequest } from "@/server/agent/gateway";
+import { offReason } from "./claude-status";
 
 export const GATEWAY_SYSTEM_NOTE =
   "You are running inside Farbaek, a platform where software changes are agreed in an intent contract before they run and a person reviews every change. Work only on the task you were given.";
@@ -42,6 +43,7 @@ export function createAnthropicGatewayModel(client: Anthropic = new Anthropic({ 
         if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionTimeoutError) {
           return { ok: false, failure: "PROVIDER_BUSY" };
         }
+        if (offReason(error) === "retention") return { ok: false, failure: "RETENTION_OFF" };
         if (error instanceof Anthropic.BadRequestError) return { ok: false, failure: "INCOMPLETE" };
         return { ok: false, failure: "PROVIDER_ERROR" };
       }

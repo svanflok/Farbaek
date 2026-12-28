@@ -69,7 +69,7 @@ describe("Farbaek AI's route (stage 203, stage 368)", () => {
       for (const effort of EFFORTS) {
         for (const kind of KINDS) {
           for (const difficulty of LEVELS) {
-            for (const signals of [{}, { again: true }, { previous: { model: "claude-opus-5-5", tier: "strong" as const, rating: -1 as const } }, { previous: { model: "gpt-6-astra", rating: null } }]) {
+            for (const signals of [{}, { again: true }, { previous: { model: "claude-opus-5-5", tier: "strong" as const, rating: -1 as const } }, { previous: { model: "claude-opus-5-6", tier: "strong" as const, rating: -1 as const } }, { previous: { model: "gpt-6-astra", rating: null } }]) {
               const r = planChatRoute(both(p), "auto", effort, q({ kind, difficulty, short: true }), healthy, signals)!;
               const said = [p, effort, kind, difficulty, JSON.stringify(signals)].join(" ");
               expect(models(r)[0], said).toBe(SONNET);
@@ -134,13 +134,19 @@ describe("Farbaek AI's route (stage 203, stage 368)", () => {
     expect(pro.candidates[0]!.model).toBe(SONNET);
     // On Free, an answer another model started carries on there when Free includes it; one it never reaches goes to Auto, with no note.
     expect(planChatRoute(both("free"), "auto", "balanced", q(), healthy, { keep: { model: "gpt-6.1-sol", reason: "x", tier: "standard" } })!.candidates[0]!.model).toBe("gpt-6.1-sol");
-    const opus = planChatRoute(both("free"), "auto", "balanced", q(), healthy, { keep: { model: "claude-opus-5-5" } })!;
+    const opus = planChatRoute(both("free"), "auto", "balanced", q(), healthy, { keep: { model: "claude-opus-5-6" } })!;
     expect(opus).toMatchObject({ note: null });
     expect(opus.candidates[0]!.model).toBe(SONNET);
     // One Auto gave to a stronger model before this stage is finished by Sonnet; one the person picked stays with their pick.
-    for (const model of ["claude-opus-5-5", "claude-fable-5-1", "gpt-6-astra"]) {
+    for (const model of ["claude-opus-5-6", "claude-fable-5-1", "gpt-6-astra"]) {
       expect(planChatRoute(both("max_2x"), "auto", "balanced", q(), healthy, { keep: { model, reason: "a hard question about code", tier: "strong" } })!.candidates[0]!.model, model).toBe(SONNET);
       expect(planChatRoute(both("max_2x"), "auto", "balanced", q(), healthy, { keep: { model, reason: "the model you chose", tier: "strong" } })!.candidates[0]!.model, model).toBe(model);
+    }
+    // An answer Opus 5.5 began for someone who picked it is carried on by Opus 5.6 (ADR 0386), as is one an older Opus wrote when
+    // Opus 5.6 declined. One Auto gave to it long ago is still finished by Sonnet.
+    for (const model of ["claude-opus-5-5", "claude-opus-5", "claude-opus-4-8"]) {
+      expect(planChatRoute(both(), "auto", "balanced", q(), healthy, { keep: { model, reason: "the model you chose", tier: "strong" } })!.candidates[0]!.model, model).toBe("claude-opus-5-6");
+      expect(planChatRoute(both(), "auto", "balanced", q(), healthy, { keep: { model, reason: "a hard question about code", tier: "strong" } })!.candidates[0]!.model, model).toBe(SONNET);
     }
     // An answer Haiku began before this stage is finished by Sonnet: Haiku isn't asked any more.
     expect(planChatRoute(both(), "auto", "balanced", q(), healthy, { keep: { model: "claude-haiku-5-5", reason: "x", tier: "fast" } })!.candidates[0]!.model).toBe(SONNET);
@@ -175,14 +181,19 @@ describe("Farbaek AI's route (stage 203, stage 368)", () => {
   });
 
   it("honours a model picked by hand when the plan includes it, with Sonnet taking over if it fails, and says so when it doesn't", () => {
-    const opus = planChatRoute(both(), "claude-opus-5-5", "balanced", q({ kind: "code", difficulty: "hard" }), healthy)!;
+    const opus = planChatRoute(both(), "claude-opus-5-6", "balanced", q({ kind: "code", difficulty: "hard" }), healthy)!;
     expect(opus).toMatchObject({ reason: "the model you chose", note: null });
-    expect(models(opus)).toEqual(["claude-opus-5-5", SONNET, "gpt-6.1-sol"]);
+    expect(models(opus)).toEqual(["claude-opus-5-6", SONNET, "gpt-6.1-sol"]);
+    // A pick of Opus 5.5 kept in a browser means Opus 5.6: answered by it, not by Auto, and with nothing to explain (ADR 0386).
+    expect(planChatRoute(both(), "claude-opus-5-5", "balanced", q({ kind: "code", difficulty: "hard" }), healthy)).toEqual(opus);
+    // With the tier put back on Opus 5.5 in Office Space, a pick of Opus 5.6 means that one.
+    expect(models(planChatRoute(both("pro", { overrides: { strong: "claude-opus-5-5" } }), "claude-opus-5-6", "balanced", q(), healthy))[0]).toBe("claude-opus-5-5");
     // Fable is never answered for by Astra, nor Astra by Fable: only a person picks either.
     expect(models(planChatRoute(both("max_2x"), "claude-fable-5-1", "balanced", q(), healthy))).toEqual(["claude-fable-5-1", SONNET, "gpt-6.1-sol"]);
     expect(models(planChatRoute(both("max_2x"), "gpt-6-astra", "balanced", q(), healthy))).toEqual(["gpt-6-astra", SONNET, "gpt-6.1-sol"]);
     expect(models(planChatRoute(both("free"), "gpt-6-luna", "balanced", q(), healthy))).toEqual(["gpt-6-luna", SONNET]);
     const notIncluded = planChatRoute(both("free"), "claude-opus-5-5", "balanced", q(), healthy)!;
+    expect(notIncluded.note).toContain("Claude Opus 5.6");
     expect(notIncluded.candidates[0]!.model).toBe(SONNET);
     expect(notIncluded.note).toContain("isn't available here");
     // A choice of Haiku kept in a browser from before isn't in the list any more: Auto answers, with nothing to explain.
@@ -190,7 +201,7 @@ describe("Farbaek AI's route (stage 203, stage 368)", () => {
   });
 
   it("never lists more than three candidates, or one model twice", () => {
-    for (const wanted of ["auto", "claude-opus-5-5", "gpt-6.1-sol", "gpt-6-astra"]) {
+    for (const wanted of ["auto", "claude-opus-5-6", "gpt-6.1-sol", "gpt-6-astra"]) {
       for (const kind of KINDS) {
         for (const difficulty of LEVELS) {
           const r = planChatRoute(both("max_2x"), wanted, "thorough", q({ kind, difficulty }), healthy, { again: true })!;

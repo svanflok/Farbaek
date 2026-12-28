@@ -16,8 +16,8 @@ describe("which models a plan includes", () => {
   it("has Sonnet on every plan, and adds Opus to pick from Pro and in the trial, and Fable from Max 2x", () => {
     expect([free, plus, pro, trial, max2x].map(maxTier)).toEqual(["fast", "standard", "strong", "strong", "frontier"]);
     expect(allowedModels(free, "anthropic")).toEqual(["claude-sonnet-5-5"]);
-    expect(allowedModels(pro, "anthropic")).toEqual(["claude-sonnet-5-5", "claude-opus-5-5"]);
-    expect(allowedModels(max2x, "anthropic")).toEqual(["claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-1"]);
+    expect(allowedModels(pro, "anthropic")).toEqual(["claude-sonnet-5-5", "claude-opus-5-6"]);
+    expect(allowedModels(max2x, "anthropic")).toEqual(["claude-sonnet-5-5", "claude-opus-5-6", "claude-fable-5-1"]);
     expect(allowedModels(max2x, "gemini")).toEqual(["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-argon"]);
   });
 
@@ -61,7 +61,9 @@ describe("Auto routing", () => {
   });
 
   it("honours a pinned model only on Pro and up, and only one the plan includes", () => {
-    expect(pick(pro, "read", "balanced", { pinned: "claude-opus-5-5" })).toMatchObject({ model: "claude-opus-5-5", note: null });
+    expect(pick(pro, "read", "balanced", { pinned: "claude-opus-5-6" })).toMatchObject({ model: "claude-opus-5-6", note: null });
+    // A pin of the model Opus 5.6 replaced means Opus 5.6, on the same plans (ADR 0386).
+    expect(pick(pro, "read", "balanced", { pinned: "claude-opus-5-5" })).toMatchObject({ model: "claude-opus-5-6", note: null });
     expect(pick(pro, "write", "balanced", { pinned: "claude-fable-5-1" })).toMatchObject({ model: "claude-sonnet-5-5", note: expect.stringMatching(/isn't included/) });
     expect(pick(plus, "write", "balanced", { pinned: "claude-opus-5-5" })).toMatchObject({ model: "claude-sonnet-5-5", note: expect.stringMatching(/from the Pro plan up/) });
     expect(pick(max2x, "write", "balanced", { pinned: "gpt-anything" }).model).toBe("claude-sonnet-5-5");
@@ -82,6 +84,8 @@ describe("Farbaek's runtime switches (ADR 0090)", () => {
     expect(route({ plan: pro, family: "anthropic", step: "write", effort: "balanced", overrides })).toMatchObject({ model: "claude-opus-5-5", tier: "standard" });
     expect(route({ plan: pro, family: "anthropic", step: "read", effort: "balanced", overrides }).model).toBe("claude-sonnet-5-5");
     expect(allowedModels(plus, "anthropic", overrides)).toEqual(["claude-sonnet-5-5", "claude-opus-5-5"]);
+    // The strong tier put back on the older Opus: a pin of the newer one means the one in use.
+    expect(route({ plan: pro, family: "anthropic", step: "read", effort: "balanced", pinned: "claude-opus-5-6", overrides: { strong: "claude-opus-5-5" } })).toMatchObject({ model: "claude-opus-5-5", note: null });
     expect(route({ plan: pro, family: "gemini", step: "write", effort: "balanced", overrides }).model).toBe("gemini-3.8-flash");
   });
 });

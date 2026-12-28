@@ -445,8 +445,9 @@ export async function runAgent(input: RunInput): Promise<RunReport> {
       pending = { text: "Continue with the tools. When the work is done, or can't be done within the contract, call finish." };
       continue;
     }
-    if (step.stop === "max_tokens") {
-      // A call in a cut-off reply may be incomplete even when it parses, so none of them run.
+    if (step.stop === "max_tokens" || step.stop === "other") {
+      // A call in a cut-off reply may be incomplete even when it parses, so none of them run. The same goes for a reply that ended for
+      // a reason this loop doesn't know, such as one that never came to fit a tool's form (ADR 0386).
       pending = {
         toolResults: step.toolCalls.map((c) => ({ id: c.id, isError: true, content: "Your reply was cut off before this call was complete, so it didn't run. Use smaller steps, such as shorter edits." })),
       };

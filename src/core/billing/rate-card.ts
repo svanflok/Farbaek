@@ -35,7 +35,13 @@ export const RATE_CARD: Record<ModelId, ModelRate> = {
   // Never asked for by Farbaek: Anthropic may hand it a question Sonnet 5.5 declined (ADR 0377), and the reply then names it. Listed so
   // that answer has its name and its price. Anthropic's model page, 2026-12-19. After Sonnet 5.5, whose ids it is the beginning of.
   "claude-sonnet-5": { label: MODEL_NAMES["claude-sonnet-5"], provider: "anthropic", input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.2 },
+  // Opus (ADR 0386). Anthropic's pricing page, 2026-12-28: one price at any prompt length.
+  "claude-opus-5-6": { label: MODEL_NAMES["claude-opus-5-6"], provider: "anthropic", input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
   "claude-opus-5-5": { label: MODEL_NAMES["claude-opus-5-5"], provider: "anthropic", input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
+  // Never asked for by Farbaek: Anthropic may hand either a question Opus 5.6 declined, and the reply then names it. Opus 5 stays after
+  // 5.6 and 5.5, whose ids it is the beginning of (rateFor takes the first that fits).
+  "claude-opus-5": { label: MODEL_NAMES["claude-opus-5"], provider: "anthropic", input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 },
+  "claude-opus-4-8": { label: MODEL_NAMES["claude-opus-4-8"], provider: "anthropic", input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 },
   "claude-fable-5-1": { label: MODEL_NAMES["claude-fable-5-1"], provider: "anthropic", input: 10, output: 50, cacheWrite: 12.5, cacheRead: 0.25 },
   "gemini-3.5-flash-lite": { label: MODEL_NAMES["gemini-3.5-flash-lite"], provider: "gemini", input: 0.3, output: 2.5, cacheWrite: 0.3, cacheRead: 0.03 },
   "gemini-3.8-flash": { label: MODEL_NAMES["gemini-3.8-flash"], provider: "gemini", input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.15 },

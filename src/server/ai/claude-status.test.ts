@@ -1,11 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { claudeCheck } from "@/server/office/health";
-import { claudeFault, claudeStatus, failureCode, noteClaudeAnswered, offReason, resetClaudeStatus } from "./claude-status";
+import { claudeFault, claudeStatus, draftFailure, failureCode, noteClaudeAnswered, offReason, resetClaudeStatus } from "./claude-status";
 
 const error = (status: number, type: string, message: string) => Anthropic.APIError.generate(status, { type: "error", error: { type, message } }, message, new Headers({ "request-id": "req_1" }));
 /** Word for word what Claude answered to the assistant's old form on 2026-12-19. */
 const TOO_LARGE = error(400, "invalid_request_error", "The compiled grammar is too large, which would cause performance issues. Simplify your tool schemas or reduce the number of strict tools.");
+/** Word for word from Anthropic's page on data retention, read 2026-12-28. */
+const NO_RETENTION = error(400, "invalid_request_error", "In order to access this model, your organization or workspace must have data retention enabled.");
 const now = new Date("2026-12-19T12:00:00Z");
 
 describe("why a call to Claude failed", () => {
@@ -24,6 +26,7 @@ describe("why a call to Claude failed", () => {
     expect(offReason(error(402, "billing_error", "Payment required"))).toBe("credit");
     expect(offReason(error(401, "authentication_error", "invalid x-api-key"))).toBe("key");
     expect(offReason(error(404, "not_found_error", "model: claude-x"))).toBe("model");
+    expect(offReason(NO_RETENTION)).toBe("retention");
     expect(offReason(error(400, "invalid_request_error", "messages: text content blocks must be non-empty"))).toBeNull();
     expect(offReason(error(529, "overloaded_error", "Overloaded"))).toBeNull();
     expect(offReason(new TypeError("fetch failed"))).toBeNull();
@@ -49,18 +52,18 @@ describe("why a call to Claude failed", () => {
   it("says nothing about a request the person stopped", () => {
     claudeFault("survey_assist", "claude-haiku-5-5", new Anthropic.APIUserAbortError(), true);
     expect(logged).toEqual([]);
-    expect(claudeStatus()).toEqual({ last: null, refusedForms: [] });
+    expect(claudeStatus()).toEqual({ last: null, refusedForms: [], needRetention: [] });
   });
 
   it("shows Farbaek's team a refused form even while every other call answers", () => {
     expect(claudeCheck(claudeStatus(), now).state).toBe("unknown");
     claudeFault("survey_assist", "claude-haiku-5-5", TOO_LARGE, true);
-    noteClaudeAnswered("sketch_read", now.getTime());
+    noteClaudeAnswered("sketch_read", "claude-sonnet-5-5", now.getTime());
     const check = claudeCheck(claudeStatus(), now);
     expect(check).toMatchObject({ state: "attention", value: "1 kind of request refused" });
     expect(check.detail).toContain("the drafting assistant");
     // It is over once that same call is answered.
-    noteClaudeAnswered("survey_assist", now.getTime());
+    noteClaudeAnswered("survey_assist", "claude-sonnet-5-5", now.getTime());
     expect(claudeCheck(claudeStatus(), now)).toMatchObject({ state: "ok", value: "Answering" });
   });
 
@@ -70,5 +73,31 @@ describe("why a call to Claude failed", () => {
     claudeFault("sketch_read", "claude-opus-5-5", error(402, "billing_error", "Payment required"), true);
     expect(claudeCheck(claudeStatus(), now)).toMatchObject({ state: "attention", value: "Turned away" });
     expect(claudeCheck(claudeStatus(), now).detail).toMatch(/credit/);
+  });
+
+  it("tells a model an account may not use yet from one that is busy, on whichever account it is (ADR 0386)", () => {
+    expect(claudeFault("sketch_read", "claude-opus-5-6", NO_RETENTION, true)).toBe("PROVIDER_OFF");
+    // Theirs to turn on, so it isn't said to be a key that was refused.
+    expect(claudeFault("sketch_read", "claude-opus-5-6", NO_RETENTION, false)).toBe("RETENTION_OFF");
+    expect(failureCode("RETENTION_OFF")).toBe("AI_UNAVAILABLE");
+    expect(draftFailure(NO_RETENTION)).toBe("RETENTION_OFF");
+    expect(draftFailure(error(400, "invalid_request_error", "messages: at least one message is required"))).toBe("PROVIDER_ERROR");
+    expect(draftFailure(error(529, "overloaded_error", "Overloaded"))).toBe("PROVIDER_BUSY");
+    expect(draftFailure(new Anthropic.AnthropicError("Failed to parse structured output"))).toBe("INCOMPLETE");
+    expect(draftFailure(new TypeError("x"))).toBe("PROVIDER_ERROR");
+  });
+
+  it("shows Farbaek's team a model its account may not use, by name, with where to turn it on, until that model answers", () => {
+    claudeFault("sketch_read", "claude-opus-5-6", NO_RETENTION, false);
+    expect(claudeStatus().needRetention).toEqual([]);
+    claudeFault("sketch_read", "claude-opus-5-6", NO_RETENTION, true);
+    // Every other model still answers, and doesn't hide it.
+    noteClaudeAnswered("survey_assist", "claude-sonnet-5-5", now.getTime());
+    const check = claudeCheck(claudeStatus(), now);
+    expect(check).toMatchObject({ state: "attention", value: "1 model refused" });
+    expect(check.detail).toContain("Claude Opus 5.6");
+    expect(check.detail).toContain("Data retention");
+    noteClaudeAnswered("sketch_read", "claude-opus-5-6", now.getTime());
+    expect(claudeCheck(claudeStatus(), now)).toMatchObject({ state: "ok" });
   });
 });

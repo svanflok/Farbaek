@@ -10,6 +10,7 @@ import { SketchCheckOutput, type CheckItem, type SketchCheckReply } from "@/core
 import { claudeFault, noteClaudeAnswered, type ClaudeFailure } from "./claude-status";
 import type { ProviderUsage } from "./contract-drafter";
 import type { SketchImage } from "./sketch-reader";
+import { wholeAnswer } from "./whole-answer";
 import type { CheckPlace } from "@/core/survey/sketchintel/places";
 import type { CloseUp } from "@/server/survey/close-ups";
 import { imageSize } from "@/core/chat/files";
@@ -114,12 +115,12 @@ export function createAnthropicSketchChecker(options: { model: string; client?: 
           { signal },
         );
         const message = await stream.finalMessage();
-        if (!options.client) noteClaudeAnswered("sketch_check");
+        if (!options.client) noteClaudeAnswered("sketch_check", options.model);
         const u = message.usage;
         const usage: ProviderUsage = { model: message.model, inputTokens: u.input_tokens, outputTokens: u.output_tokens, cacheWriteTokens: u.cache_creation_input_tokens ?? 0, cacheReadTokens: u.cache_read_input_tokens ?? 0 };
-        if (message.stop_reason === "refusal") return { ok: false, failure: "REFUSED", usage };
-        if (message.stop_reason === "max_tokens" || !message.parsed_output) return { ok: false, failure: "INCOMPLETE", usage };
-        return { ok: true, output: message.parsed_output, usage };
+        const answer = wholeAnswer(message);
+        if (!answer.ok) return { ...answer, usage };
+        return { ok: true, output: answer.output, usage };
       } catch (error) {
         return { ok: false, failure: claudeFault("sketch_check", options.model, error, !options.client), usage: null };
       }

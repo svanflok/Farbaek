@@ -31,7 +31,7 @@ export interface ProviderUsage {
   cacheReadTokens?: number;
 }
 
-export type DraftFailure =
+export type ProviderFailure =
   /** The model (and any fallback model) declined the request. */
   | "REFUSED"
   /** The output was cut off or didn't match the contract shape. */
@@ -40,6 +40,16 @@ export type DraftFailure =
   | "PROVIDER_BUSY"
   /** Anything else, including a rejected server key. */
   | "PROVIDER_ERROR";
+
+/** What a written answer can fail with. The last is Claude's alone: see RETENTION_OFF_WORDS. */
+export type DraftFailure = ProviderFailure | "RETENTION_OFF";
+
+/**
+ * Claude refuses some models, Opus 5.6 among them, to an Anthropic account that doesn't keep requests for 30 days (stage 373,
+ * ADR 0386). It refuses every time until the account is changed, so nobody is told to try again.
+ */
+export const RETENTION_OFF_WORDS =
+  "Claude only offers this model to an Anthropic account with 30-day data retention, so nothing was read or counted, and asking again won't help. If this workspace uses its own Claude key, an owner or admin can turn it on in the Claude Console, under Data retention. If not, it's Farbaek's to put right.";
 
 export type DraftOutcome = { ok: true; draft: ContractDraft; usage: ProviderUsage } | { ok: false; failure: DraftFailure; usage: ProviderUsage | null };
 

@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { modelName } from "@/core/billing/model-names";
 import { FLAG_DETAILS, isPlatformFlag } from "@/core/office/flags";
 import type { JobStatus } from "@/core/ops/jobs";
 import { waitingFor } from "@/core/support/support";
@@ -111,6 +112,7 @@ const CLAUDE_OFF: Record<OffReason, string> = {
   credit: "Farbaek's Claude credit is used up. Check it in the Claude Console.",
   model: "Claude doesn't offer one of Farbaek's models to this account. The server log names it.",
   format: "Claude refused the form an answer must fit.",
+  retention: "Claude refused a model that needs 30-day data retention on Farbaek's account.",
 };
 /** What each call is, for a person. A call not listed is shown by its own name. */
 const CLAUDE_CALLS: Record<string, string> = {
@@ -136,6 +138,13 @@ export function claudeCheck(s: ClaudeStatus, now: Date): HealthCheck {
       state: "attention",
       value: `${plural(s.refusedForms.length, "kind")} of request refused`,
       detail: `Claude refuses the form for ${s.refusedForms.map((f) => CLAUDE_CALLS[f.call] ?? f.call).join(", ")}, so it fails every time until the form is made smaller (src/server/ai/answer-format.ts). Last tried ${ago(s.refusedForms[0]!.at)}.`,
+    };
+  if (s.needRetention.length > 0)
+    return {
+      ...base,
+      state: "attention",
+      value: `${plural(s.needRetention.length, "model")} refused`,
+      detail: `Claude won't answer with ${s.needRetention.map((m) => modelName(m.model)).join(", ")} until Farbaek's Anthropic account keeps requests for 30 days. In the Claude Console, open Data retention, choose the workspace Farbaek's key belongs to and select Standard data retention. Last tried ${ago(s.needRetention[0]!.at)}.`,
     };
   if (!s.last) return { ...base, state: "unknown", value: "Not asked yet", detail: "Nobody has used Claude since this server started." };
   return { ...base, state: "ok", value: "Answering", detail: `It last answered ${ago(s.last.at)}.` };

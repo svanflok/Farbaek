@@ -8,7 +8,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { PolicyDraftSchema, type DraftRequest, type PolicyDraftOutput } from "@/core/trust/rule-draft";
+import { draftFailure } from "./claude-status";
 import type { DraftFailure, ProviderUsage } from "./contract-drafter";
+import { wholeAnswer } from "./whole-answer";
 
 export const POLICY_DRAFTER_SYSTEM_PROMPT = `You turn a person's description into workspace rules for Farbaek, a platform where an AI agent proposes changes to a project's files and people approve them. A workspace rule names files by pattern and says what a change to them needs. Farbaek's built-in policy always applies as well; workspace rules can only make a change wait longer or stop it.
 
@@ -69,17 +71,11 @@ export function createAnthropicPolicyDrafter(options: { model: string; effort?: 
           cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
           cacheReadTokens: u.cache_read_input_tokens ?? 0,
         };
-        // Branch on stop_reason before reading content: a refusal can arrive with partial or no output.
-        if (message.stop_reason === "refusal") return { ok: false, failure: "REFUSED", usage };
-        if (message.stop_reason === "max_tokens" || !message.parsed_output) return { ok: false, failure: "INCOMPLETE", usage };
-        return { ok: true, output: message.parsed_output, usage };
+        const answer = wholeAnswer(message);
+        if (!answer.ok) return { ...answer, usage };
+        return { ok: true, output: answer.output, usage };
       } catch (error) {
-        if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionTimeoutError) {
-          return { ok: false, failure: "PROVIDER_BUSY", usage: null };
-        }
-        if (error instanceof Anthropic.APIError || error instanceof Anthropic.APIUserAbortError) return { ok: false, failure: "PROVIDER_ERROR", usage: null };
-        if (error instanceof Anthropic.AnthropicError) return { ok: false, failure: "INCOMPLETE", usage: null };
-        return { ok: false, failure: "PROVIDER_ERROR", usage: null };
+        return { ok: false, failure: draftFailure(error), usage: null };
       }
     },
   };

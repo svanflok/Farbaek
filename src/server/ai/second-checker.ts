@@ -8,7 +8,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { SecondCheckOutputSchema, type SecondCheckOutput, type SecondCheckRequest } from "@/core/trust/second-check";
+import { draftFailure } from "./claude-status";
 import type { DraftFailure, ProviderUsage } from "./contract-drafter";
+import { wholeAnswer } from "./whole-answer";
 
 export const SECOND_CHECK_SYSTEM_PROMPT = `You are the second reviewer of a code change for Farbaek. Another model wrote the change. You get, as JSON, the change's intent contract (the outcome it must reach, the files it may touch, what it may and must not do, invariants it must keep, acceptance criteria and required checks), the plan, the policy's decision, and a unified diff of each file.
 
@@ -69,16 +71,11 @@ export function createAnthropicSecondChecker(options: { model: string; effort?: 
           cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
           cacheReadTokens: u.cache_read_input_tokens ?? 0,
         };
-        if (message.stop_reason === "refusal") return { ok: false, failure: "REFUSED", usage };
-        if (message.stop_reason === "max_tokens" || !message.parsed_output) return { ok: false, failure: "INCOMPLETE", usage };
-        return { ok: true, output: message.parsed_output, usage };
+        const answer = wholeAnswer(message);
+        if (!answer.ok) return { ...answer, usage };
+        return { ok: true, output: answer.output, usage };
       } catch (error) {
-        if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionTimeoutError) {
-          return { ok: false, failure: "PROVIDER_BUSY", usage: null };
-        }
-        if (error instanceof Anthropic.APIError || error instanceof Anthropic.APIUserAbortError) return { ok: false, failure: "PROVIDER_ERROR", usage: null };
-        if (error instanceof Anthropic.AnthropicError) return { ok: false, failure: "INCOMPLETE", usage: null };
-        return { ok: false, failure: "PROVIDER_ERROR", usage: null };
+        return { ok: false, failure: draftFailure(error), usage: null };
       }
     },
   };

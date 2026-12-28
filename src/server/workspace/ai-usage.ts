@@ -20,7 +20,7 @@ import { costUnits, reserveUnits } from "@/core/billing/rate-card";
 import type { ModelFamily } from "@/core/agent/routing";
 import { resolveEffectivePlan, trialPlan, type BillingSnapshot, type EffectivePlan } from "@/core/billing/trial";
 import { currentGrant, walletView, type GrantRow, type GrantSpec, type WalletView } from "@/core/billing/wallet";
-import type { DraftFailure, ProviderUsage } from "@/server/ai/contract-drafter";
+import { RETENTION_OFF_WORDS, type DraftFailure, type ProviderUsage } from "@/server/ai/contract-drafter";
 import type { ModelSelection } from "@/server/ai/providers";
 import { log } from "@/server/observability/log";
 import { MESSAGES, codeFromDatabaseError, fail, type RpcResult, type WriteDeps, type WriteErrorCode, type WriteResult } from "./use-cases";
@@ -302,6 +302,7 @@ const FAILURE_CODE: Record<DraftFailure, WriteErrorCode> = {
   INCOMPLETE: "AI_INCOMPLETE",
   PROVIDER_BUSY: "AI_BUSY",
   PROVIDER_ERROR: "AI_UNAVAILABLE",
+  RETENTION_OFF: "AI_UNAVAILABLE",
 };
 
 /** Refunds a reservation and returns the failure, saying honestly whether the refund was recorded. */
@@ -312,6 +313,6 @@ export async function refundAndFail<T>(
 ): Promise<WriteResult<T>> {
   const refund = await refundUsage(deps, { ...input, reason: "failed" });
   const code = typeof failure === "string" ? FAILURE_CODE[failure] : failure.code;
-  const message = typeof failure === "string" ? MESSAGES[code] : failure.message;
+  const message = failure === "RETENTION_OFF" ? RETENTION_OFF_WORDS : typeof failure === "string" ? MESSAGES[code] : failure.message;
   return fail(code, `${message} ${refund.ok ? "It didn't count toward your AI usage." : "It couldn't be taken off your AI usage automatically, so it may still count."}`);
 }

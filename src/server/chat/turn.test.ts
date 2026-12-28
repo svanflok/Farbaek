@@ -228,7 +228,7 @@ describe("a chat turn (stage 199)", () => {
   it("says when a chosen model isn't in the plan, and answers with one that is", async () => {
     const model = fakeModel(["Hi"], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 10, outputTokens: 2 } }));
     const { deps, calls } = fakeDeps({ model });
-    const { events } = await run(deps, send({ model: "claude-opus-5-5" }));
+    const { events } = await run(deps, send({ model: "claude-opus-5-6" }));
     expect(events[0]).toMatchObject({ type: "start", note: expect.stringContaining("chose for you") });
     expect(calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-5");
   });
@@ -257,12 +257,47 @@ describe("a chat turn (stage 199)", () => {
     const gpt = { ...fakeModel(["The answer."], () => ({ ok: true, stop: "end", usage: { model: "gpt-6.1-sol", inputTokens: 100, outputTokens: 5 } })), provider: "openai" as const };
     const { deps, calls } = fakeDeps({ model: busy, plan: "pro" });
     const { events } = await run({ ...deps, openai: gpt, openaiConnected: true }, send({ model: "claude-opus-5-5", text: "Fix the bug in this function:\n```ts\nconst f = () => { throw new Error('x') }\n```" }));
-    expect(calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-opus-5-5");
-    expect(asked).toEqual(["claude-opus-5-5", "claude-sonnet-5-5"]);
+    // Opus 5.5, saved in a browser before stage 373, is Opus 5.6 now.
+    expect(calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-opus-5-6");
+    expect(asked).toEqual(["claude-opus-5-6", "claude-sonnet-5-5"]);
     expect(events.filter((e) => e.type === "route").map((e) => (e.type === "route" ? e.modelName : ""))).toEqual(["Claude Sonnet 5.5", "GPT-6.1 Sol"]);
     expect(events.find((e) => e.type === "done")).toMatchObject({ status: "complete", modelName: "GPT-6.1 Sol" });
     // Enough was reserved for the costliest of the three.
     expect(calls.find((c) => c.name === "reserve")!.input.units).toBeGreaterThan(0);
+  });
+
+  it("answers with Sonnet when the account may not use the picked model, says why, and calls nobody down (ADR 0386)", async () => {
+    // Opus 5.6 is refused to an account without 30-day data retention, whoever asks and however often.
+    const refusing = (opusOnly: boolean) => {
+      const answers = fakeModel(["From Sonnet."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 5 } }));
+      const refuses = fakeModel([], () => ({ ok: false, failure: "RETENTION_OFF", usage: null, aborted: false }));
+      return { ...answers, stream: ((r, h, s) => ((r as { model: string }).model === "claude-opus-5-6" || !opusOnly ? refuses : answers).stream(r, h, s)) as ChatModel["stream"] };
+    };
+    const health: [string, boolean][] = [];
+    const ask = async (over: { own: boolean; opusOnly: boolean }) => {
+      const { deps, calls } = fakeDeps({ model: refusing(over.opusOnly), plan: "pro" });
+      const { events } = await run({ ...deps, claudeOwnKey: over.own, recordHealth: (p: string, ok: boolean) => void health.push([p, ok]) }, send({ model: "claude-opus-5-6" }));
+      return { route: events.find((e) => e.type === "route") as { modelName: string; note: string }, done: events.find((e) => e.type === "done") as { status: string; error: string | null; modelName: string }, calls };
+    };
+
+    const ours = await ask({ own: false, opusOnly: true });
+    expect(ours.route).toMatchObject({ modelName: "Claude Sonnet 5.5", note: "Claude Opus 5.6 isn't available right now, so Farbaek AI asked another." });
+    expect(ours.done).toMatchObject({ status: "complete", modelName: "Claude Sonnet 5.5" });
+    // Claude is well: the next question by anyone still goes to it first.
+    expect(health).toEqual([["anthropic", true]]);
+
+    const theirs = await ask({ own: true, opusOnly: true });
+    expect(theirs.route.note).toContain("this workspace's own Anthropic account");
+    expect(theirs.route.note).toContain("Data retention");
+
+    // With nobody left to ask, the reason is said, nothing is charged, and nobody is told to try again.
+    for (const own of [false, true]) {
+      const none = await ask({ own, opusOnly: false });
+      expect(none.done.status).toBe("failed");
+      expect(none.done.error).toContain(own ? "An owner or admin can turn it on in the Claude Console" : "The cause is on Farbaek's side");
+      expect(`${none.route.note} ${none.done.error}`).not.toMatch(/try .*again/i);
+      expect(none.calls.find((c) => c.name === "settle")!.input).toMatchObject({ status: "refunded" });
+    }
   });
 
   it("asks Sonnet again, thinking harder, when a question is asked again, and never another provider (stage 368)", async () => {

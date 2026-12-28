@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { trialPlan } from "@/core/billing/trial";
+import { resolveEffectivePlan, trialPlan } from "@/core/billing/trial";
 import { checkChatFile, cleanName, fileSizeLabel, imageSize } from "./files";
 import { highlight, languageLabel } from "./highlight";
 import { chatModelOptions } from "./models";
@@ -103,7 +103,7 @@ describe("chat models", () => {
 
   it("lists Claude Sonnet first after Auto, then every other model a person can pick, and no Haiku (stage 368)", () => {
     const options = chatModelOptions({ plan: trial, claude: true, openai: true });
-    expect(options.map((o) => o.id)).toEqual(["auto", "claude-sonnet-5-5", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol", "claude-opus-5-5", "claude-fable-5-1", "gpt-6-astra"]);
+    expect(options.map((o) => o.id)).toEqual(["auto", "claude-sonnet-5-5", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol", "claude-opus-5-6", "claude-fable-5-1", "gpt-6-astra"]);
     expect(options[0]!.about).toBe("Claude Sonnet 5.5 for every question, with more thinking when one needs it.");
   });
 
@@ -120,8 +120,21 @@ describe("chat models", () => {
     const free = chatModelOptions({ plan: { ...trial, planId: "free" } as typeof trial, claude: true, openai: true });
     expect(free.find((o) => o.id === "gpt-6-luna")!.unavailable).toBeNull();
     expect(free.find((o) => o.id === "claude-sonnet-5-5")!.unavailable).toBeNull();
-    expect(free.find((o) => o.id === "claude-opus-5-5")!.unavailable).toBe("Included in paid plans.");
+    expect(free.find((o) => o.id === "claude-opus-5-6")!.unavailable).toBe("Included in paid plans.");
     expect(free.find((o) => o.id === "gpt-6.1-sol")!.unavailable).toBe("Included in paid plans.");
+  });
+
+  it("offers Claude Opus 5.6 to the plans that had Opus, and Opus 5.5 to nobody (ADR 0386)", () => {
+    const now = new Date("2026-12-28T09:00:00Z");
+    const plans = { free: resolveEffectivePlan({ state: "free" }, now), trial, ...Object.fromEntries((["starter", "plus", "pro", "max", "max_2x"] as const).map((id) => [id, resolveEffectivePlan({ state: "active", paidPlanId: id }, now)])) };
+    const offered = Object.entries(plans).filter(([, plan]) => {
+      const options = chatModelOptions({ plan, claude: true, openai: true });
+      expect(options.map((o) => o.id)).not.toContain("claude-opus-5-5");
+      const opus = options.find((o) => o.id === "claude-opus-5-6")!;
+      expect(opus.name).toBe("Claude Opus 5.6");
+      return opus.unavailable === null;
+    });
+    expect(offered.map(([id]) => id)).toEqual(["trial", "pro", "max", "max_2x"]);
   });
 });
 
