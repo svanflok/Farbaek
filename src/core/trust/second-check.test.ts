@@ -76,7 +76,7 @@ describe("who checks", () => {
 
   it("uses a different model from the one that wrote the change, when there is one", () => {
     // A change written by another model is checked by Sonnet.
-    expect(checkerModel(pro, "anthropic", "claude-opus-5-5")).toEqual({ model: "claude-sonnet-5-5", independent: true });
+    expect(checkerModel(pro, "anthropic", "claude-opus-5-5")).toEqual({ model: "claude-sonnet-5-6", independent: true });
     const usual = checkerModel(pro, "gemini", null);
     expect(usual.independent).toBe(true);
     const other = checkerModel(pro, "gemini", usual.model);
@@ -85,7 +85,7 @@ describe("who checks", () => {
   });
 
   it("reads Sonnet's own work again with Sonnet, says it isn't independent, and never brings in Opus or Fable (ADR 0377)", () => {
-    for (const plan of [free, pro]) expect(checkerModel(plan, "anthropic", "claude-sonnet-5-5")).toEqual({ model: "claude-sonnet-5-5", independent: false });
+    for (const plan of [free, pro]) expect(checkerModel(plan, "anthropic", "claude-sonnet-5-6")).toEqual({ model: "claude-sonnet-5-6", independent: false });
   });
 
   it("recommends a second look for changes sent to an owner or admin", () => {

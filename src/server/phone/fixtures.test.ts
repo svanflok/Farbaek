@@ -51,7 +51,7 @@ const RUN: RunView = {
   effort: "balanced",
   mode: "sandboxed",
   status: "waiting",
-  model: "claude-sonnet-5-5",
+  model: "claude-sonnet-5-6",
   steps: 4,
   tokens: 1200,
   outcome: null,
@@ -64,7 +64,7 @@ const RUN: RunView = {
 };
 const EVENTS: RunEventView[] = [
   { id: 11, kind: "note", payload: { text: "Started an isolated sandbox for tests and builds." }, at: "2026-10-29T11:58:01.5+00:00" },
-  { id: 12, kind: "model", payload: { text: "Reading the contact page.", model: "claude-sonnet-5-5", tokens: 600 }, at: "2026-10-29T11:58:03Z" },
+  { id: 12, kind: "model", payload: { text: "Reading the contact page.", model: "claude-sonnet-5-6", tokens: 600 }, at: "2026-10-29T11:58:03Z" },
   { id: 13, kind: "command", payload: { command: "pnpm test", exitCode: 0, output: "2 passed" }, at: "2026-10-29T11:58:20Z" },
   { id: 14, kind: "approval", payload: { requestId: "req-1", display: "pnpm add zod", risk: "install", reason: "Installs a package from the registry.", why: "To check the form's input.", bindingHash: "c".repeat(64) }, at: "2026-10-29T11:58:30Z" },
 ];

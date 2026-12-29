@@ -8,7 +8,7 @@
  * Billing is by output tokens per second of video, so the usage is worked out from the length and resolution.
  */
 import { videoTokens, type VideoResolution, type VideoShape } from "@/core/studio/studio";
-import type { DraftFailure, ProviderUsage } from "./contract-drafter";
+import type { ProviderFailure, ProviderUsage } from "./contract-drafter";
 
 export const DEFAULT_VIDEO_MODEL = "gemini-omni-1.2-flash";
 
@@ -28,7 +28,7 @@ export interface VideoInput {
 
 export type VideoOutcome =
   | { ok: true; bytes: Uint8Array; mime: "video/mp4"; usage: ProviderUsage }
-  | { ok: false; failure: DraftFailure | "BLOCKED"; usage: ProviderUsage | null };
+  | { ok: false; failure: ProviderFailure | "BLOCKED"; usage: ProviderUsage | null };
 
 export interface VideoEngine {
   model: string;
@@ -61,7 +61,7 @@ export function findVideo(body: unknown): { data: string } | { uri: string } | n
   return null;
 }
 
-function failureOf(status: number, body: unknown): DraftFailure | "BLOCKED" {
+function failureOf(status: number, body: unknown): ProviderFailure | "BLOCKED" {
   const text = JSON.stringify(body ?? "").toLowerCase();
   if (/safety|blocked|prohibited|policy/.test(text)) return "BLOCKED";
   if (status === 429 || status >= 500) return "PROVIDER_BUSY";

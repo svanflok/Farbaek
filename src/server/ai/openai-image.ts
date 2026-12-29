@@ -7,7 +7,7 @@
  * stream + partial_images (events image_generation.* and image_edit.*), custom sizes on the 2.5 models, usage in the completed
  * event. A prompt the model refuses comes back as error code moderation_blocked.
  */
-import type { DraftFailure, ProviderUsage } from "./contract-drafter";
+import type { ProviderFailure, ProviderUsage } from "./contract-drafter";
 
 export const DEFAULT_STUDIO_IMAGE_MODEL = "gpt-image-2.5-sunburst";
 
@@ -26,7 +26,7 @@ export interface StudioImageInput {
 export type StudioImageOutcome =
   | { ok: true; data: string; mime: string; usage: ProviderUsage }
   /** blocked: the model's safety checks refused the request. */
-  | { ok: false; failure: DraftFailure | "BLOCKED"; usage: ProviderUsage | null };
+  | { ok: false; failure: ProviderFailure | "BLOCKED"; usage: ProviderUsage | null };
 
 export interface StudioImageEngine {
   model: string;
@@ -54,7 +54,7 @@ function toUsage(model: string, u: ApiUsage | undefined): ProviderUsage | null {
 }
 
 /** What an error response means for the person: refused, busy, or broken. */
-export function failureOf(status: number, body: unknown): DraftFailure | "BLOCKED" {
+export function failureOf(status: number, body: unknown): ProviderFailure | "BLOCKED" {
   const error = (body as { error?: { code?: unknown; type?: unknown } } | null)?.error;
   if (error?.code === "moderation_blocked" || error?.type === "image_generation_user_error") return "BLOCKED";
   if (status === 429 || status >= 500) return "PROVIDER_BUSY";

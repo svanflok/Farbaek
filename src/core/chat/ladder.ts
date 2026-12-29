@@ -2,17 +2,18 @@
  * The models behind Farbaek AI's chat, in one place (stage 203, ADR 0220; changed in stage 368, ADR 0377). Each model sits on a tier of
  * the same ladder the rest of Farbaek uses (fast, standard, strong, frontier):
  *
- *   fast      Claude Sonnet 5.5  $2 in, $10 out per million tokens    GPT-6 Luna      $0.10 and $0.50
- *   standard  Claude Sonnet 5.5  $2 and $10                           GPT-6.1 Sol     $2 and $10 (Terra, $1 and $5, for writing and pictures)
- *   strong    Claude Opus 5.5    $4 and $20                           GPT-6.1 Sol     thinks harder here
+ *   fast      Claude Sonnet 5.6  $2 in, $10 out per million tokens    GPT-6 Luna      $0.10 and $0.50
+ *   standard  Claude Sonnet 5.6  $2 and $10                           GPT-6.1 Sol     $2 and $10 (Terra, $1 and $5, for writing and pictures)
+ *   strong    Claude Opus 5.6    $4 and $20                           GPT-6.1 Sol     thinks harder here
  *   frontier  Claude Fable 5.1   $10 and $50                          GPT-6 Astra     $10 and $50
  *
  * Auto answers with Claude Sonnet at every tier it reaches, and never goes above the standard one (`AUTO_CEILING`): the rest are for a
  * person to pick. For Auto, then, a tier says how much an answer may read and how hard the question looked, not which model writes it.
- * Adding a model is one entry here, plus its price in rate-card.ts and its name in model-names.ts. Claude's tiers follow Farbaek's
- * runtime switches (ADR 0090).
+ * Adding a model is one entry here, plus its price in rate-card.ts and its name in model-names.ts; one that takes another's place also
+ * joins its line in ai/model-line.ts. Claude's tiers follow Farbaek's runtime switches (ADR 0090).
  */
 import { AUTO_CEILING, TIERS, tierModels, type Tier, type TierOverrides } from "@/core/agent/routing";
+import { pickAmong } from "@/core/ai/model-line";
 
 export type ChatProvider = "anthropic" | "openai";
 
@@ -58,9 +59,11 @@ export function chatModels(overrides?: TierOverrides): ChatModelSpec[] {
   return out;
 }
 
-/** A model's tier and provider, or null for one this list doesn't know. */
+/** A model's tier and provider, or null for one this list doesn't know. One a newer model replaced is that newer one (ADR 0386). */
 export function chatModel(id: string, overrides?: TierOverrides): ChatModelSpec | null {
-  return chatModels(overrides).find((m) => m.id === id) ?? null;
+  const models = chatModels(overrides);
+  const pick = pickAmong(id, models.map((m) => m.id));
+  return models.find((m) => m.id === pick) ?? null;
 }
 
 /** The model a provider answers with at a tier, for a kind of question (and whether pictures came with it). */

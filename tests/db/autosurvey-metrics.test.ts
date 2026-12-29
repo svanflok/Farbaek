@@ -36,7 +36,7 @@ async function exported(projectId: string, kind: string, options: Record<string,
 }
 async function read(status: "settled" | "refunded", input: number, output: number, key: string) {
   await db.query(
-    "insert into public.ai_credit_ledger (org_id, idempotency_key, operation, credits, status, model, input_tokens, output_tokens, settled_at) values ($1, $2, 'survey_read', 1, $3, 'claude-sonnet-5-5', $4, $5, now())",
+    "insert into public.ai_credit_ledger (org_id, idempotency_key, operation, credits, status, model, input_tokens, output_tokens, settled_at) values ($1, $2, 'survey_read', 1, $3, 'claude-sonnet-5-6', $4, $5, now())",
     [org, key, status, input, output],
   );
 }
@@ -94,7 +94,7 @@ describe("the owner's AutoSurvey success metrics query", () => {
       "AI photo reads": "3",
       "AI photo reads refunded": "1",
       "median tokens per AI photo read (in, out)": "2000, 300",
-      "AI photo read models": "claude-sonnet-5-5",
+      "AI photo read models": "claude-sonnet-5-6",
     });
   });
 

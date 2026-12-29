@@ -8,6 +8,8 @@
  *
  * - `claudeFault` names the failure. `PROVIDER_OFF` means Claude won't take the request until Farbaek changes something: its key, its
  *   credit, the model, or the form. `OWN_KEY_OFF` is the same for a workspace's own key.
+ * - Some models, Opus 5.6 among them, are refused to an Anthropic account that doesn't keep requests for 30 days (stage 373, ADR 0386).
+ *   On Farbaek's account that is `PROVIDER_OFF` too; on a workspace's own it is `RETENTION_OFF`, since they can turn it on.
  * - The server log gets the HTTP status, the error's type, its request id and Anthropic's own sentence. Never the prompt or the plan;
  *   log() masks keys.
  * - What Claude last said is kept in this server's memory for Office Space's Health page. A workspace's own key is not Farbaek's
@@ -17,11 +19,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { log } from "@/server/observability/log";
 import type { DraftFailure } from "./contract-drafter";
 
-/** A failure as Survey Studio names it: the usual four, and Claude not accepting the account, Farbaek's or the workspace's own. */
-export type ClaudeFailure = DraftFailure | "PROVIDER_OFF" | "OWN_KEY_OFF";
+/** A failure as Survey Studio names it: the usual ones, and Claude not accepting the workspace's own key. */
+export type ClaudeFailure = DraftFailure | "OWN_KEY_OFF";
 
-/** What Claude turned away: the account's key, its credit, a model it can't use, or the form the answer must fit. */
-export type OffReason = "key" | "credit" | "model" | "format";
+/** What Claude turned away: the account's key, its credit, a model it can't use, the form the answer must fit, or an account without the data retention a model needs. */
+export type OffReason = "key" | "credit" | "model" | "format" | "retention";
 
 const typeOf = (error: InstanceType<typeof Anthropic.APIError>): string | null => {
   const body = error.error as { error?: { type?: unknown } } | undefined;
@@ -37,6 +39,8 @@ export function offReason(error: unknown): OffReason | null {
   if (error.status === 400 && /credit balance/i.test(error.message)) return "credit";
   if (error.status === 401 || error.status === 403 || type === "authentication_error" || type === "permission_error") return "key";
   if (error.status === 404 && type === "not_found_error") return "model";
+  // "In order to access this model, your organization or workspace must have data retention enabled."
+  if (error.status === 400 && /data retention/i.test(error.message)) return "retention";
   // "The compiled grammar is too large…", "Schema is too complex for compilation", "output_config.format: …".
   if (error.status === 400 && /compiled grammar|schema is too complex|output_config\.format/i.test(error.message)) return "format";
   return null;
@@ -48,22 +52,31 @@ interface LastAnswer {
   off: OffReason | null;
   status: number | null;
 }
-const g = globalThis as unknown as { __farbaekClaude?: { last: LastAnswer | null; forms: Map<string, number> } };
-const state = (g.__farbaekClaude ??= { last: null, forms: new Map() });
+const g = globalThis as unknown as { __farbaekClaude?: { last: LastAnswer | null; forms: Map<string, number>; retention: Map<string, number> } };
+const state = (g.__farbaekClaude ??= { last: null, forms: new Map(), retention: new Map() });
+
+/** Claude answered with `model` on Farbaek's own account, so the account keeps what that model needs kept. */
+export function noteModelAnswered(model: string): void {
+  state.retention.delete(model);
+}
 
 /** Claude answered `call` on Farbaek's own account: whatever turned the account away before is over, and so is a refusal of this form. */
-export function noteClaudeAnswered(call: string, now = Date.now()): void {
+export function noteClaudeAnswered(call: string, model: string, now = Date.now()): void {
   state.last = { at: now, ok: true, off: null, status: null };
   state.forms.delete(call);
+  noteModelAnswered(model);
 }
 
 /**
  * Claude turned a request away. Only what stays wrong is kept: a busy minute isn't. A refused form is kept by the call it belongs to,
- * since every other call still answers and would hide it.
+ * and a model the account can't use by its id, since every other call still answers and would hide them.
  */
-export function noteClaudeFailed(error: unknown, call: string, farbaeks = true, now = Date.now()): void {
+export function noteClaudeFailed(error: unknown, call: string, model: string, farbaeks = true, now = Date.now()): void {
   const off = offReason(error);
   if (off === "format") state.forms.set(call, now);
+  else if (off === "retention") {
+    if (farbaeks) state.retention.set(model, now);
+  }
   else if (off && farbaeks) state.last = { at: now, ok: false, off, status: error instanceof Anthropic.APIError ? (error.status ?? null) : null };
 }
 
@@ -71,11 +84,32 @@ export interface ClaudeStatus {
   last: LastAnswer | null;
   /** Calls whose form Claude refuses, the latest first. */
   refusedForms: { call: string; at: number }[];
+  /** Models Claude refuses to Farbaek's account until it keeps requests for 30 days, the latest first. */
+  needRetention: { model: string; at: number }[];
 }
-export const claudeStatus = (): ClaudeStatus => ({ last: state.last, refusedForms: [...state.forms].map(([call, at]) => ({ call, at })).sort((a, b) => b.at - a.at) });
+const newest = (seen: Map<string, number>) => [...seen].sort((a, b) => b[1] - a[1]);
+export const claudeStatus = (): ClaudeStatus => ({
+  last: state.last,
+  refusedForms: newest(state.forms).map(([call, at]) => ({ call, at })),
+  needRetention: newest(state.retention).map(([model, at]) => ({ model, at })),
+});
 export function resetClaudeStatus(): void {
   state.last = null;
   state.forms.clear();
+  state.retention.clear();
+}
+
+/**
+ * A failed call, named for a caller that says only the usual failures and an account without data retention (stage 373). `farbaeks` is
+ * whether it was on Farbaek's own account; then what stays wrong is kept for the Health page.
+ */
+export function draftFailure(error: unknown, call: string, model: string, farbaeks: boolean): DraftFailure {
+  if (farbaeks) noteClaudeFailed(error, call, model);
+  if (offReason(error) === "retention") return farbaeks ? "PROVIDER_OFF" : "RETENTION_OFF";
+  if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionTimeoutError) return "PROVIDER_BUSY";
+  if (error instanceof Anthropic.APIError) return "PROVIDER_ERROR";
+  // The SDK raises a plain AnthropicError when an answer doesn't parse into its form.
+  return error instanceof Anthropic.AnthropicError ? "INCOMPLETE" : "PROVIDER_ERROR";
 }
 
 /**
@@ -96,8 +130,8 @@ export function claudeFault(call: string, model: string, error: unknown, farbaek
     requestId: api?.requestID ?? null,
     message: api ? api.message.slice(0, 300) : null,
   });
-  noteClaudeFailed(error, call, farbaeks);
-  if (off) return farbaeks || off === "format" ? "PROVIDER_OFF" : "OWN_KEY_OFF";
+  noteClaudeFailed(error, call, model, farbaeks);
+  if (off) return farbaeks || off === "format" ? "PROVIDER_OFF" : off === "retention" ? "RETENTION_OFF" : "OWN_KEY_OFF";
   if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionError) return "PROVIDER_BUSY";
   return api ? "PROVIDER_ERROR" : "INCOMPLETE";
 }
@@ -111,6 +145,7 @@ export function failureCode(failure: ClaudeFailure): "AI_BUSY" | "AI_REFUSED" | 
       return "AI_REFUSED";
     case "PROVIDER_OFF":
     case "OWN_KEY_OFF":
+    case "RETENTION_OFF":
       return "AI_UNAVAILABLE";
     default:
       return "AI_INCOMPLETE";

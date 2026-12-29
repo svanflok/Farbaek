@@ -18,12 +18,13 @@ import { ProposalOutputSchema } from "@/core/realityloop/change-proposal";
 import { ContractDraftSchema } from "@/core/realityloop/contract-draft";
 import { log } from "@/server/observability/log";
 import type { ChangeProposer, ProposalOutcome } from "./change-proposer";
-import { noteClaudeAnswered, noteClaudeFailed } from "./claude-status";
+import { draftFailure, noteClaudeAnswered, noteClaudeFailed } from "./claude-status";
 import type { ContractDrafter, DraftOutcome, ProviderUsage } from "./contract-drafter";
 import { CONTRACT_SYSTEM_PROMPT, PROPOSAL_SYSTEM_PROMPT, contractBriefMessage, proposalBriefMessage } from "./prompts";
+import { wholeAnswer } from "./whole-answer";
 
 /** The model when none is routed (the smoke test). Use cases route per plan and effort (src/core/agent/routing.ts). */
-export const CONTRACT_DRAFT_MODEL = "claude-sonnet-5-5";
+export const CONTRACT_DRAFT_MODEL = "claude-sonnet-5-6";
 
 const MAX_OUTPUT_TOKENS = 8_000;
 
@@ -59,7 +60,7 @@ export function logProviderError(call: "contract_draft" | "change_proposal", mod
     requestId: api?.requestID ?? null,
     message: api ? api.message.slice(0, 300) : null,
   });
-  noteClaudeFailed(error, call, farbaeks);
+  noteClaudeFailed(error, call, model, farbaeks);
 }
 
 function usageOf(message: {
@@ -96,23 +97,14 @@ export function createAnthropicContractDrafter(options: AnthropicCallOptions = {
           { signal },
         );
 
-        if (!options.client) noteClaudeAnswered("contract_draft");
+        if (!options.client) noteClaudeAnswered("contract_draft", model);
         const usage = usageOf(message);
-        // Branch on stop_reason before reading content: a refusal can arrive with partial or no output.
-        if (message.stop_reason === "refusal") return { ok: false, failure: "REFUSED", usage };
-        if (message.stop_reason === "max_tokens" || !message.parsed_output) return { ok: false, failure: "INCOMPLETE", usage };
-        return { ok: true, draft: message.parsed_output, usage };
+        const answer = wholeAnswer(message);
+        if (!answer.ok) return { ...answer, usage };
+        return { ok: true, draft: answer.output, usage };
       } catch (error) {
         logProviderError("contract_draft", model, error, !options.client);
-        if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionTimeoutError) {
-          return { ok: false, failure: "PROVIDER_BUSY", usage: null };
-        }
-        if (error instanceof Anthropic.APIError || error instanceof Anthropic.APIUserAbortError) {
-          return { ok: false, failure: "PROVIDER_ERROR", usage: null };
-        }
-        // The SDK raises a plain AnthropicError when structured output fails to parse.
-        if (error instanceof Anthropic.AnthropicError) return { ok: false, failure: "INCOMPLETE", usage: null };
-        return { ok: false, failure: "PROVIDER_ERROR", usage: null };
+        return { ok: false, failure: draftFailure(error, "contract_draft", model, !options.client), usage: null };
       }
     },
   };
@@ -142,19 +134,14 @@ export function createAnthropicChangeProposer(options: AnthropicCallOptions = {}
           { signal },
         );
         const message = await stream.finalMessage();
-        if (!options.client) noteClaudeAnswered("change_proposal");
+        if (!options.client) noteClaudeAnswered("change_proposal", model);
         const usage = usageOf(message);
-        if (message.stop_reason === "refusal") return { ok: false, failure: "REFUSED", usage };
-        if (message.stop_reason === "max_tokens" || !message.parsed_output) return { ok: false, failure: "INCOMPLETE", usage };
-        return { ok: true, output: message.parsed_output, usage };
+        const answer = wholeAnswer(message);
+        if (!answer.ok) return { ...answer, usage };
+        return { ok: true, output: answer.output, usage };
       } catch (error) {
         logProviderError("change_proposal", model, error, !options.client);
-        if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionTimeoutError) {
-          return { ok: false, failure: "PROVIDER_BUSY", usage: null };
-        }
-        if (error instanceof Anthropic.APIError || error instanceof Anthropic.APIUserAbortError) return { ok: false, failure: "PROVIDER_ERROR", usage: null };
-        if (error instanceof Anthropic.AnthropicError) return { ok: false, failure: "INCOMPLETE", usage: null };
-        return { ok: false, failure: "PROVIDER_ERROR", usage: null };
+        return { ok: false, failure: draftFailure(error, "change_proposal", model, !options.client), usage: null };
       }
     },
   };

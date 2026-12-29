@@ -13,7 +13,7 @@ import type { WriteDeps } from "./use-cases";
 
 const NOW = new Date("2026-10-14T10:00:00.000Z");
 // 900 in and 600 out on Sonnet is 78 units.
-const USAGE = { model: "claude-sonnet-5-5", inputTokens: 900, outputTokens: 600 };
+const USAGE = { model: "claude-sonnet-5-6", inputTokens: 900, outputTokens: 600 };
 const BRIEF = { taskTitle: "Fix the hero", projectName: "Storefront", projectDescription: null, notes: {} };
 
 const DRAFT: ContractDraft = {
@@ -34,7 +34,7 @@ const DRAFT: ContractDraft = {
 /** A labelled fake drafter: it never calls a provider. */
 function fakeDrafter(outcome: DraftOutcome | Error): ContractDrafter & { calls: number } {
   const d = {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     maxOutputTokens: 8_000,
     calls: 0,
     async draft() {
@@ -80,11 +80,11 @@ describe("draftContractWithAi", () => {
   it("reserves room for the prompt and the longest answer, then settles to the real cost", async () => {
     const { deps, calls } = fakeDeps({ grants: [FREE_GRANT] });
     const result = await run(deps, fakeDrafter({ ok: true, draft: DRAFT, usage: USAGE }));
-    expect(result).toMatchObject({ ok: true, value: { model: "claude-sonnet-5-5", usage: { percent: 20 } } });
+    expect(result).toMatchObject({ ok: true, value: { model: "claude-sonnet-5-6", usage: { percent: 20 } } });
     if (result.ok) expect(result.value.form).toMatchObject({ allowed: "files.edit", acceptance: "assertion: The headline fits at 375px." });
     expect(calls.map((c) => c.name)).toEqual(["reserve", "settle"]);
     // Every plan drafts on Sonnet (ADR 0377): 8,000 output tokens there is 800 units, and the prompt adds a little.
-    const units = reserveUnits("claude-sonnet-5-5", contractPromptTokens(BRIEF), 8_000);
+    const units = reserveUnits("claude-sonnet-5-6", contractPromptTokens(BRIEF), 8_000);
     expect(units).toBeGreaterThan(800);
     expect(units).toBeLessThan(900);
     expect(calls[0]!.input).toMatchObject({ operation: "contract_draft", units, taskId: "t1", key: "key-1", grant: { kind: "free", units: 5_000, source_key: "free:2026-10" } });
@@ -107,13 +107,13 @@ describe("draftContractWithAi", () => {
     const billing = { state: "trialing" as const, trial: window };
     const balanced = fakeDrafter({ ok: true, draft: DRAFT, usage: USAGE });
     await run(fakeDeps({ billing }).deps, balanced);
-    expect(balanced.model).toBe("claude-sonnet-5-5");
+    expect(balanced.model).toBe("claude-sonnet-5-6");
     const deep = fakeDrafter({ ok: true, draft: DRAFT, usage: USAGE });
     await run(fakeDeps({ billing }).deps, deep, "deep");
-    expect(deep.model).toBe("claude-sonnet-5-5");
+    expect(deep.model).toBe("claude-sonnet-5-6");
     const free = fakeDrafter({ ok: true, draft: DRAFT, usage: USAGE });
     expect(await run(fakeDeps().deps, free, "deep")).toMatchObject({ ok: true, value: { routeNote: null } });
-    expect(free.model).toBe("claude-sonnet-5-5");
+    expect(free.model).toBe("claude-sonnet-5-6");
   });
 
   it("issues the whole trial's grant while the trial runs", async () => {

@@ -246,7 +246,7 @@ describe("the model held to the words", () => {
     expect(model("make the title bigger", [{ name: "target", value: "title" }, { name: "change", value: "red" }]).ops).toEqual([]);
     expect(model("make the title bigger", [{ name: "target", value: "selection" }, { name: "change", value: "bigger" }], [adjoining]).ops).toEqual([]);
   });
-  // What Claude Sonnet 5.5 answered to these three, asked by hand with this form on 2026-12-19, word for word.
+  // What Claude Sonnet 5.6 answered to these three, asked by hand with this form on 2026-12-19, word for word.
   const answered = (words: string, ops: [string, string, Record<string, string>][]) => {
     const wire = { say: "", ops: ops.map(([op, quote, parts]) => ({ op, quote, parts: Object.entries(parts).map(([name, value]) => ({ name, value })) })) };
     return checkTurn({ instruction: words, output: readWire(wire as never).output, doc: input.document, points: input.points, selection: [], refs: assistContext({ doc: input.document, points: input.points, selection: [], recent: [], step: "plan" }).refs, inputMethod: "typed", styles });

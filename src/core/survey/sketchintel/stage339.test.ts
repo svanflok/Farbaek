@@ -39,7 +39,7 @@ const doc = (over: Partial<SurveyDocument> = {}): SurveyDocument => ({
   ...over,
 });
 /** A check as Farbaek keeps it, from an answer written here. */
-const checked = (d: SurveyDocument, answer: Parameters<typeof acceptCheck>[0], model = "claude-sonnet-5-5"): SketchCheck => {
+const checked = (d: SurveyDocument, answer: Parameters<typeof acceptCheck>[0], model = "claude-sonnet-5-6"): SketchCheck => {
   const items = checkItems(d, POINTS);
   return acceptCheck(answer, items, ["s.jpg"], model, new Date("2026-12-01T09:05:00Z"), cleanSketchText, hasInvisible, [{ point: "4", image: 0, ...ph("4"), used: true }]);
 };

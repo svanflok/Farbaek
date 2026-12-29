@@ -21,7 +21,7 @@ const start = (actor: string = USERS.alice, orgId = org, projectId: string | nul
 const ask = (conv: string, parent: string | null, text = "What is a good name for a bakery?", files: string[] = [], actor: string = USERS.alice) =>
   q<{ id: string }>("select public.app_chat_add_user_message($1, $2, $3, $4, $5, $6::uuid[]) as id", [org, actor, conv, parent, text, files]).then((r) => r[0]!.id);
 const begin = (conv: string, parent: string, kind = "text", actor: string = USERS.alice) =>
-  q<{ id: string }>("select public.app_chat_begin_reply($1, $2, $3, $4, $5, 'claude-sonnet-5-5') as id", [org, actor, conv, parent, kind]).then((r) => r[0]!.id);
+  q<{ id: string }>("select public.app_chat_begin_reply($1, $2, $3, $4, $5, 'claude-sonnet-5-6') as id", [org, actor, conv, parent, kind]).then((r) => r[0]!.id);
 const write = (msg: string, content: string, status = "complete", actor: string = USERS.alice) =>
   q("select public.app_chat_write_reply($1, $2, $3, $4, $5, null, null, 1200, null)", [org, actor, msg, content, status]);
 const attach = (name = "notes.txt", actor: string = USERS.alice) =>

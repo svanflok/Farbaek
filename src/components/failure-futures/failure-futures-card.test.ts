@@ -25,7 +25,7 @@ const trial: FailureTrialView = {
   durationMs: 4200,
   output: "AssertionError: expected 2 to be 1",
   reason: "The test simulated the failure and the code didn't behave as expected.",
-  model: "claude-sonnet-5-5",
+  model: "claude-sonnet-5-6",
   startedAt: "2026-10-30T10:00:00.000Z",
   finishedAt: "2026-10-30T10:02:00.000Z",
 };

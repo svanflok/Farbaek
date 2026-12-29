@@ -10,7 +10,7 @@ import { interpretDocument, settledSketchLine, sketchEvidence } from "./findings
 import type { SketchDrawing } from "./drawing";
 
 const withDrawing = (drawing: SketchDrawing): SurveyDocument => {
-  const doc: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
+  const doc: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [], unreadable: [], drawing } };
   return applySketch(doc, interpretDocument(doc, SYNTH_POINTS)!).document;
 };
 /** The sketch as the fixture has it: l9 read without certainty, l5's "060" matched only by dropping its zero, 42 off l1. */

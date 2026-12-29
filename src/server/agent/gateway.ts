@@ -22,7 +22,8 @@ import { EFFORTS } from "@/core/agent/routing";
 import { routeModel } from "@/server/ai/routing";
 import { approxTokens, costUnits } from "@/core/billing/rate-card";
 import type { TaskState } from "@/core/realityloop/task-machine";
-import type { DraftFailure, ProviderUsage } from "@/server/ai/contract-drafter";
+import { OFF_WORDS, type DraftFailure, type ProviderUsage } from "@/server/ai/contract-drafter";
+import { unusable } from "@/server/ai/whole-answer";
 import { percentAfter, refundUsage, reserveRoom, resolvePlan, settleUsage, unitsFor, type AiUsageDeps, type UsageContext } from "@/server/workspace/ai-usage";
 import { OUTSIDE_LEASE, agentFail, requireAgentContributor, type AgentIdentity, type AgentResult } from "./service";
 
@@ -145,6 +146,8 @@ const FAILURES: Record<DraftFailure, { status: number; code: "AI_REFUSED" | "AI_
   INCOMPLETE: { status: 502, code: "AI_INCOMPLETE", message: "The model's reply was cut off or couldn't be read." },
   PROVIDER_BUSY: { status: 503, code: "AI_BUSY", message: "The model is busy right now. Try again in a minute." },
   PROVIDER_ERROR: { status: 502, code: "AI_UNAVAILABLE", message: "The model couldn't be reached." },
+  RETENTION_OFF: { status: 502, code: "AI_UNAVAILABLE", message: OFF_WORDS.RETENTION_OFF },
+  PROVIDER_OFF: { status: 502, code: "AI_UNAVAILABLE", message: OFF_WORDS.PROVIDER_OFF },
 };
 
 /**
@@ -222,7 +225,7 @@ export async function callModel(
   }
 
   const usage = providerUsage(outcome.message);
-  if (outcome.message.stop_reason === "refusal") {
+  if (unusable(outcome.message.stop_reason)) {
     // Nothing usable came back: the step is given back, and the reply still goes to the agent so it can stop cleanly.
     await refundUsage(deps, { orgId: agent.orgId, entryId, usage, reason: "failed" });
   } else {

@@ -62,7 +62,7 @@ describe("security checks", () => {
   it("runs the rules and the AI review, keeps only AI findings about files it saw, and meters the review", async () => {
     const { source, r } = fakeReviewer({
       ok: true,
-      usage: { model: "claude-sonnet-5-5", inputTokens: 3_000, outputTokens: 600 },
+      usage: { model: "claude-sonnet-5-6", inputTokens: 3_000, outputTokens: 600 },
       output: {
         findings: [
           { severity: "high", file: "src/app/api/login/route.ts", line: 2, title: "Login has no rate limit", detail: "d", fix: "f" },
@@ -88,7 +88,7 @@ describe("security checks", () => {
       { name: "secrets", ran: false, reason: "Static analysis isn't connected on this server." },
       { name: "ai_review", ran: true, findings: 2, detail: "2 files reviewed." },
     ]);
-    expect(p).toMatchObject({ score: 60, grade: "C", model: "claude-sonnet-5-5" });
+    expect(p).toMatchObject({ score: 60, grade: "C", model: "claude-sonnet-5-6" });
     expect(r.calls[0]).toEqual(["src/app/api/login/route.ts", "src/components/Post.tsx"]);
     expect(t.usage.map((x) => x.name)).toEqual(["reserve", "settle"]);
     expect(t.usage[0]!.input).toMatchObject({ operation: "security_review", taskId: null });

@@ -54,7 +54,7 @@ describe("the road's questions on the plan", () => {
   const sketchDoc = (d: SketchDrawing, readings: { kind: "road"; text: string }[] = []): SurveyDocument => ({
     ...emptyDocument(),
     codes,
-    sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-24T10:00:00Z", files: ["s.jpg"], readings: readings.map((r, i) => ({ id: `r${i}`, file: "s.jpg", from: "", to: "", near: "", ...r })), unreadable: [], drawing: d },
+    sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-24T10:00:00Z", files: ["s.jpg"], readings: readings.map((r, i) => ({ id: `r${i}`, file: "s.jpg", from: "", to: "", near: "", ...r })), unreadable: [], drawing: d },
   });
 
   it("reach the plan's checks until the road is confirmed", () => {

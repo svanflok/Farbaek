@@ -173,7 +173,7 @@ describe("the ink record", () => {
   });
 
   it("is absent from a plan read before it, which keeps its shape", () => {
-    const doc: SurveyDocument = { ...emptyDocument(), sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-28T10:00:00Z", files: ["s.jpg"], readings: [], unreadable: [] } };
+    const doc: SurveyDocument = { ...emptyDocument(), sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-28T10:00:00Z", files: ["s.jpg"], readings: [], unreadable: [] } };
     const parsed = surveyDocumentSchema.parse(doc);
     expect(parsed.sketch && "ink" in parsed.sketch).toBe(false);
   });
@@ -188,10 +188,10 @@ const photo = (e: number, n: number) => ({ x: 100 + 25 * e, y: 560 - 25 * n });
 const READINGS = POINTS.map((p, i) => ({ id: `p${i}`, file: "s.jpg", kind: "point" as const, text: p.pointId, from: "", to: "", near: "", photo: photo(p.e - 500_000, p.n - 600_000) }));
 
 function readAndChecked(verdict: (nums: string) => "drawn" | "not_drawn" | "unsure" = (n) => (n === "5,2" || n === "2,5" ? "not_drawn" : "drawn")): SurveyDocument {
-  const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-28T10:00:00Z", files: ["s.jpg"], readings: READINGS, unreadable: [], drawing: { lines: LINES, symbols: [], areas: [] } } };
+  const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-28T10:00:00Z", files: ["s.jpg"], readings: READINGS, unreadable: [], drawing: { lines: LINES, symbols: [], areas: [] } } };
   const drawn = applySketch(base, interpretDocument(base, POINTS)!).document;
   const items = checkItems(drawn, POINTS).map((it) => ({ key: it.key, points: it.points, verdict: it.kind === "lot" ? ("drawn" as const) : verdict(it.points.join(",")), note: "" }));
-  return { ...drawn, sketch: { ...drawn.sketch!, check: { model: "claude-sonnet-5-5", at: "2026-11-28T10:03:00Z", items, missing: [] } } };
+  return { ...drawn, sketch: { ...drawn.sketch!, check: { model: "claude-sonnet-5-6", at: "2026-11-28T10:03:00Z", items, missing: [] } } };
 }
 const keyOf = (doc: SurveyDocument, nums: string) => checkItems(doc, POINTS).find((it) => it.points.join(",") === nums || [...it.points].reverse().join(",") === nums)!;
 /** An ink record saying the same of every segment of the items given. */
@@ -224,7 +224,7 @@ describe("what the ink measures, and where it's read", () => {
     expect(inkItems(plain, POINTS).map((it) => it.points.join(","))).toContain("3,5");
     for (const style of ["dashed", "curved", "other"] as const) {
       const lines = LINES.map((l) => (l.id === "l4" ? { ...l, style } : l));
-      const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-28T10:00:00Z", files: ["s.jpg"], readings: READINGS, unreadable: [], drawing: { lines, symbols: [], areas: [] } } };
+      const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-28T10:00:00Z", files: ["s.jpg"], readings: READINGS, unreadable: [], drawing: { lines, symbols: [], areas: [] } } };
       const drawn = applySketch(base, interpretDocument(base, POINTS)!).document;
       const measured = inkItems(drawn, POINTS).map((it) => it.points.join(","));
       expect(measured.length).toBeGreaterThan(0);

@@ -175,6 +175,19 @@ describe("agent loop, Review Only", () => {
     expect(ws.exists("docs/a.md")).toBe(false);
   });
 
+  it("never runs a call from a reply that ended for a reason it doesn't know (ADR 0386)", async () => {
+    const odd = fakeModel([
+      () => ({ stop: "other", calls: [tool("w", "write_file", { path: "docs/a.md", content: "partial", reason: "r" })] }),
+      (results) => {
+        expect(results[0]).toMatchObject({ isError: true });
+        return { stop: "refusal" };
+      },
+    ]);
+    const ws = await workspace("patch");
+    await runAgent(input({ model: odd.model, workspace: ws }));
+    expect(ws.exists("docs/a.md")).toBe(false);
+  });
+
   it("stops at the step and token limits, and asks once before giving up on a model that won't finish", async () => {
     const looping = fakeModel(Array.from({ length: 10 }, () => () => ({ calls: [tool("l", "list_files", { dir: "" })] })));
     const r1 = await runAgent(input({ model: looping.model, workspace: await workspace("patch"), limits: { maxSteps: 3 } }));

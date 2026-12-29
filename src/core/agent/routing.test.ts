@@ -15,14 +15,14 @@ const pick = (p: typeof free, step: StepKind, effort: Effort, extra: { failures?
 describe("which models a plan includes", () => {
   it("has Sonnet on every plan, and adds Opus to pick from Pro and in the trial, and Fable from Max 2x", () => {
     expect([free, plus, pro, trial, max2x].map(maxTier)).toEqual(["fast", "standard", "strong", "strong", "frontier"]);
-    expect(allowedModels(free, "anthropic")).toEqual(["claude-sonnet-5-5"]);
-    expect(allowedModels(pro, "anthropic")).toEqual(["claude-sonnet-5-5", "claude-opus-5-5"]);
-    expect(allowedModels(max2x, "anthropic")).toEqual(["claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-1"]);
+    expect(allowedModels(free, "anthropic")).toEqual(["claude-sonnet-5-6"]);
+    expect(allowedModels(pro, "anthropic")).toEqual(["claude-sonnet-5-6", "claude-opus-5-6"]);
+    expect(allowedModels(max2x, "anthropic")).toEqual(["claude-sonnet-5-6", "claude-opus-5-6", "claude-fable-5-1"]);
     expect(allowedModels(max2x, "gemini")).toEqual(["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-argon"]);
   });
 
   it("leaves Farbaek itself only Sonnet to choose on Claude (ADR 0377)", () => {
-    for (const p of [free, plus, pro, trial, max2x]) expect(autoModels(p, "anthropic")).toEqual(["claude-sonnet-5-5"]);
+    for (const p of [free, plus, pro, trial, max2x]) expect(autoModels(p, "anthropic")).toEqual(["claude-sonnet-5-6"]);
     expect(autoModels(max2x, "gemini")).toEqual(["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-argon"]);
   });
 });
@@ -36,7 +36,7 @@ describe("a site's first build or a design upgrade (ADR 0158)", () => {
     expect(design(free, "write", "fast").model).toBe("gemini-3.5-flash-lite");
     expect(design(free, "read", "balanced").model).toBe("gemini-3.5-flash-lite");
     expect(route({ plan: free, family: "gemini", step: "write", effort: "balanced" }).model).toBe("gemini-3.5-flash-lite");
-    expect(route({ plan: free, family: "anthropic", step: "write", effort: "balanced", designPass: true })).toMatchObject({ model: "claude-sonnet-5-5", note: null });
+    expect(route({ plan: free, family: "anthropic", step: "write", effort: "balanced", designPass: true })).toMatchObject({ model: "claude-sonnet-5-6", note: null });
   });
 });
 
@@ -45,7 +45,7 @@ describe("Auto routing", () => {
     for (const p of [free, plus, pro, trial, max2x]) {
       for (const step of ["read", "plan", "write", "review"] as const) {
         for (const effort of ["fast", "balanced", "deep"] as const) {
-          for (const failures of [0, 2, 5]) expect(pick(p, step, effort, { failures }), [p.planId, step, effort, failures].join(" ")).toMatchObject({ model: "claude-sonnet-5-5", note: null });
+          for (const failures of [0, 2, 5]) expect(pick(p, step, effort, { failures }), [p.planId, step, effort, failures].join(" ")).toMatchObject({ model: "claude-sonnet-5-6", note: null });
         }
       }
     }
@@ -61,10 +61,12 @@ describe("Auto routing", () => {
   });
 
   it("honours a pinned model only on Pro and up, and only one the plan includes", () => {
-    expect(pick(pro, "read", "balanced", { pinned: "claude-opus-5-5" })).toMatchObject({ model: "claude-opus-5-5", note: null });
-    expect(pick(pro, "write", "balanced", { pinned: "claude-fable-5-1" })).toMatchObject({ model: "claude-sonnet-5-5", note: expect.stringMatching(/isn't included/) });
-    expect(pick(plus, "write", "balanced", { pinned: "claude-opus-5-5" })).toMatchObject({ model: "claude-sonnet-5-5", note: expect.stringMatching(/from the Pro plan up/) });
-    expect(pick(max2x, "write", "balanced", { pinned: "gpt-anything" }).model).toBe("claude-sonnet-5-5");
+    expect(pick(pro, "read", "balanced", { pinned: "claude-opus-5-6" })).toMatchObject({ model: "claude-opus-5-6", note: null });
+    // A pin of the model Opus 5.6 replaced means Opus 5.6, on the same plans (ADR 0386).
+    expect(pick(pro, "read", "balanced", { pinned: "claude-opus-5-5" })).toMatchObject({ model: "claude-opus-5-6", note: null });
+    expect(pick(pro, "write", "balanced", { pinned: "claude-fable-5-1" })).toMatchObject({ model: "claude-sonnet-5-6", note: expect.stringMatching(/isn't included/) });
+    expect(pick(plus, "write", "balanced", { pinned: "claude-opus-5-5" })).toMatchObject({ model: "claude-sonnet-5-6", note: expect.stringMatching(/from the Pro plan up/) });
+    expect(pick(max2x, "write", "balanced", { pinned: "gpt-anything" }).model).toBe("claude-sonnet-5-6");
   });
 
   it("routes Gemini by its tiers, as before", () => {
@@ -80,8 +82,10 @@ describe("Farbaek's runtime switches (ADR 0090)", () => {
   it("route a tier to its switched model, for Anthropic only, within the plan", () => {
     const overrides = { standard: "claude-opus-5-5" as const };
     expect(route({ plan: pro, family: "anthropic", step: "write", effort: "balanced", overrides })).toMatchObject({ model: "claude-opus-5-5", tier: "standard" });
-    expect(route({ plan: pro, family: "anthropic", step: "read", effort: "balanced", overrides }).model).toBe("claude-sonnet-5-5");
-    expect(allowedModels(plus, "anthropic", overrides)).toEqual(["claude-sonnet-5-5", "claude-opus-5-5"]);
+    expect(route({ plan: pro, family: "anthropic", step: "read", effort: "balanced", overrides }).model).toBe("claude-sonnet-5-6");
+    expect(allowedModels(plus, "anthropic", overrides)).toEqual(["claude-sonnet-5-6", "claude-opus-5-5"]);
+    // The strong tier put back on the older Opus: a pin of the newer one means the one in use.
+    expect(route({ plan: pro, family: "anthropic", step: "read", effort: "balanced", pinned: "claude-opus-5-6", overrides: { strong: "claude-opus-5-5" } })).toMatchObject({ model: "claude-opus-5-5", note: null });
     expect(route({ plan: pro, family: "gemini", step: "write", effort: "balanced", overrides }).model).toBe("gemini-3.8-flash");
   });
 });

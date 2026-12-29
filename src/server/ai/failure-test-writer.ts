@@ -8,7 +8,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { FailureTestOutputSchema, type FailureTestOutput, type FailureTestRequest } from "@/core/realityloop/failure-futures";
+import { draftFailure, noteClaudeAnswered } from "./claude-status";
 import type { DraftFailure, ProviderUsage } from "./contract-drafter";
+import { wholeAnswer } from "./whole-answer";
 
 export const FAILURE_TEST_PROMPT = `You write one automated test for Farbaek's Failure Futures Lab. You get, as JSON, a failure scenario, the lines of a proposed change that suggested it, the project's test framework, the path the test will be saved at, the packages the project has, and the changed files.
 
@@ -62,15 +64,12 @@ export function createAnthropicFailureTestWriter(options: { model: string; clien
           cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
           cacheReadTokens: u.cache_read_input_tokens ?? 0,
         };
-        if (message.stop_reason === "refusal") return { ok: false, failure: "REFUSED", usage };
-        if (message.stop_reason === "max_tokens" || !message.parsed_output) return { ok: false, failure: "INCOMPLETE", usage };
-        return { ok: true, output: message.parsed_output, usage };
+        if (!options.client) noteClaudeAnswered("failure_test", options.model);
+        const answer = wholeAnswer(message);
+        if (!answer.ok) return { ...answer, usage };
+        return { ok: true, output: answer.output, usage };
       } catch (error) {
-        if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionTimeoutError) {
-          return { ok: false, failure: "PROVIDER_BUSY", usage: null };
-        }
-        if (error instanceof Anthropic.APIError || error instanceof Anthropic.APIUserAbortError) return { ok: false, failure: "PROVIDER_ERROR", usage: null };
-        return { ok: false, failure: "INCOMPLETE", usage: null };
+        return { ok: false, failure: draftFailure(error, "failure_test", options.model, !options.client), usage: null };
       }
     },
   };

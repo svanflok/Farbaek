@@ -108,7 +108,7 @@ describe("modes", () => {
 });
 
 describe("notes", () => {
-  const note = (task: string, kind: string, actor: string = USERS.alice) => q("select public.app_record_task_note($1, $2, $3, $4, 'claude-sonnet-5-5') as id", [task, actor, kind, JSON.stringify({ summary: "s", points: [], uncertainty: "" })]);
+  const note = (task: string, kind: string, actor: string = USERS.alice) => q("select public.app_record_task_note($1, $2, $3, $4, 'claude-sonnet-5-6') as id", [task, actor, kind, JSON.stringify({ summary: "s", points: [], uncertainty: "" })]);
 
   it("keeps a note that matches the task's mode, for contributors, readable by members", async () => {
     const learn = await approvedTask("learn");

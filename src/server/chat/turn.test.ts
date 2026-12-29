@@ -40,7 +40,7 @@ function fakeModel(chunks: string[], outcome: (written: string) => ChatOutcome, 
       if (opts.thinking) handlers.onThinking("Weighing it up.");
       let written = "";
       for (const [i, c] of chunks.entries()) {
-        if (signal.aborted) return { ok: false, failure: "PROVIDER_ERROR", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 3 }, aborted: true };
+        if (signal.aborted) return { ok: false, failure: "PROVIDER_ERROR", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 3 }, aborted: true };
         if (opts.throwAfter === i) return outcome(written);
         handlers.onText(c);
         written += c;
@@ -48,7 +48,7 @@ function fakeModel(chunks: string[], outcome: (written: string) => ChatOutcome, 
       return outcome(written);
     },
     async title() {
-      return { title: opts.title === undefined ? '"Naming a bakery."' : opts.title, usage: { model: "claude-sonnet-5-5", inputTokens: 50, outputTokens: 5 } };
+      return { title: opts.title === undefined ? '"Naming a bakery."' : opts.title, usage: { model: "claude-sonnet-5-6", inputTokens: 50, outputTokens: 5 } };
     },
   };
   return m;
@@ -90,7 +90,7 @@ function fakeDeps(over: { model?: ChatModel | null; images?: ImageGenerator | nu
       conversation: async () => ({ id: CONV, titled: false, title: "A chat", projectId: null }),
       projectExists: async () => true,
     },
-    claude: over.model === undefined ? fakeModel(["Try ", "Rise and Crumb."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 20 } })) : over.model,
+    claude: over.model === undefined ? fakeModel(["Try ", "Rise and Crumb."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 20 } })) : over.model,
     openai: null,
     images: over.images ?? null,
     imagesOff: over.images ? null : "Image generation isn't connected on this server yet.",
@@ -152,7 +152,7 @@ describe("a chat turn (stage 199)", () => {
   });
 
   it("writes a shorter answer when a full one doesn't fit in what's left, instead of refusing (stage 368)", async () => {
-    const model = fakeModel(["Rise and Crumb."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 20 } }));
+    const model = fakeModel(["Rise and Crumb."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 20 } }));
     const { deps } = fakeDeps({ model, plan: "pro" });
     const tried: number[] = [];
     deps.claudeUsage = { ...deps.claudeUsage, reserveUsage: async (input) => (tried.push(input.units), input.units <= 1_300 ? { ok: true, value: "entry-1" } : { ok: false, error: "QUOTA_EXCEEDED" }) };
@@ -165,25 +165,25 @@ describe("a chat turn (stage 199)", () => {
   });
 
   it("doesn't charge for an answer whose thinking used all its room, and says so (stage 368)", async () => {
-    const model = fakeModel([], () => ({ ok: true, stop: "length", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 4_096 } }));
+    const model = fakeModel([], () => ({ ok: true, stop: "length", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 4_096 } }));
     const { deps, calls } = fakeDeps({ model });
     const { events } = await run(deps, send());
     expect(events.find((e) => e.type === "done")).toMatchObject({ status: "failed", error: expect.stringContaining("wasn't counted"), stop: null });
     expect(calls.find((c) => c.name === "settle")!.input).toMatchObject({ status: "refunded", refundReason: "failed" });
     // The same for one being carried on: what was there stays, and the try that added nothing isn't charged.
     const half = msg(A1, "assistant", { content: "Half", status: "stopped", parentId: Q1 });
-    const on = fakeDeps({ model: fakeModel([], () => ({ ok: true, stop: "length", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 4_096 } })), path: [msg(Q1, "user"), half] });
+    const on = fakeDeps({ model: fakeModel([], () => ({ ok: true, stop: "length", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 4_096 } })), path: [msg(Q1, "user"), half] });
     expect((await run(on.deps, { action: "continue", conversationId: CONV, messageId: A1, model: "auto", effort: "balanced" })).events.find((e) => e.type === "done")).toMatchObject({ status: "failed" });
     expect(on.calls.filter((c) => c.name === "writeReply").at(-1)!.input).toMatchObject({ content: "Half" });
     expect(on.calls.find((c) => c.name === "settle")!.input).toMatchObject({ status: "refunded" });
     // One that wrote something and then reached its limit is an answer, and can be continued.
-    const some = fakeDeps({ model: fakeModel(["Half an answer"], () => ({ ok: true, stop: "length", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 4_096 } })) });
+    const some = fakeDeps({ model: fakeModel(["Half an answer"], () => ({ ok: true, stop: "length", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 4_096 } })) });
     expect((await run(some.deps, send())).events.find((e) => e.type === "done")).toMatchObject({ status: "complete", stop: "length" });
   });
 
   it("lets someone go on with a cheaper model they picked when only that fits, without the costlier one standing by (stage 368)", async () => {
     const gpt = { ...fakeModel([], () => ({ ok: false, failure: "PROVIDER_BUSY", usage: null, aborted: false })), provider: "openai" as const };
-    const claude = fakeModel(["From Sonnet."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 5 } }));
+    const claude = fakeModel(["From Sonnet."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 5 } }));
     const { deps } = fakeDeps({ model: claude });
     const reserveUsage: AiUsageDeps["reserveUsage"] = async (input) => (input.units <= 150 ? { ok: true, value: "entry-1" } : { ok: false, error: "QUOTA_EXCEEDED" });
     const low = { ...deps, usage: { ...deps.usage, reserveUsage }, claudeUsage: { ...deps.claudeUsage, reserveUsage }, openai: gpt, openaiConnected: true };
@@ -199,7 +199,7 @@ describe("a chat turn (stage 199)", () => {
   });
 
   it("keeps what was written when the answer is stopped, and pays only for that", async () => {
-    const model = fakeModel(["One ", "two ", "three ", "four."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 20 } }));
+    const model = fakeModel(["One ", "two ", "three ", "four."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 20 } }));
     const { deps, calls } = fakeDeps({ model });
     const { events } = await run(deps, send(), 2);
     expect(events.at(-1)).toMatchObject({ type: "done", status: "stopped" });
@@ -218,7 +218,7 @@ describe("a chat turn (stage 199)", () => {
   });
 
   it("refunds a refusal with nothing written", async () => {
-    const model = fakeModel([], () => ({ ok: true, stop: "refusal", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 0 } }));
+    const model = fakeModel([], () => ({ ok: true, stop: "refusal", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 0 } }));
     const { deps, calls } = fakeDeps({ model });
     const { events } = await run(deps, send());
     expect(events.at(-1)).toMatchObject({ type: "done", status: "failed", error: expect.stringContaining("declined") });
@@ -226,11 +226,11 @@ describe("a chat turn (stage 199)", () => {
   });
 
   it("says when a chosen model isn't in the plan, and answers with one that is", async () => {
-    const model = fakeModel(["Hi"], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 10, outputTokens: 2 } }));
+    const model = fakeModel(["Hi"], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 10, outputTokens: 2 } }));
     const { deps, calls } = fakeDeps({ model });
-    const { events } = await run(deps, send({ model: "claude-opus-5-5" }));
+    const { events } = await run(deps, send({ model: "claude-opus-5-6" }));
     expect(events[0]).toMatchObject({ type: "start", note: expect.stringContaining("chose for you") });
-    expect(calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-5");
+    expect(calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-6");
   });
 
   it("hands a question to the other provider when the first fails before writing, and says so (stage 201)", async () => {
@@ -241,7 +241,7 @@ describe("a chat turn (stage 199)", () => {
     const health: [string, boolean][] = [];
     const routed = { ...deps, openai: gpt, openaiConnected: true, recordHealth: (p: string, ok: boolean) => void health.push([p, ok]) };
     const { events } = await run(routed, send());
-    expect(calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-5");
+    expect(calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-6");
     expect(events.find((e) => e.type === "route")).toMatchObject({ type: "route", modelName: "GPT-6 Luna", note: "That model didn't answer, so Farbaek AI asked another." });
     expect(events.find((e) => e.type === "done")).toMatchObject({ status: "complete", modelName: "GPT-6 Luna" });
     expect(health).toEqual([["anthropic", false], ["openai", true]]);
@@ -257,21 +257,60 @@ describe("a chat turn (stage 199)", () => {
     const gpt = { ...fakeModel(["The answer."], () => ({ ok: true, stop: "end", usage: { model: "gpt-6.1-sol", inputTokens: 100, outputTokens: 5 } })), provider: "openai" as const };
     const { deps, calls } = fakeDeps({ model: busy, plan: "pro" });
     const { events } = await run({ ...deps, openai: gpt, openaiConnected: true }, send({ model: "claude-opus-5-5", text: "Fix the bug in this function:\n```ts\nconst f = () => { throw new Error('x') }\n```" }));
-    expect(calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-opus-5-5");
-    expect(asked).toEqual(["claude-opus-5-5", "claude-sonnet-5-5"]);
-    expect(events.filter((e) => e.type === "route").map((e) => (e.type === "route" ? e.modelName : ""))).toEqual(["Claude Sonnet 5.5", "GPT-6.1 Sol"]);
+    // Opus 5.5, saved in a browser before stage 373, is Opus 5.6 now.
+    expect(calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-opus-5-6");
+    expect(asked).toEqual(["claude-opus-5-6", "claude-sonnet-5-6"]);
+    expect(events.filter((e) => e.type === "route").map((e) => (e.type === "route" ? e.modelName : ""))).toEqual(["Claude Sonnet 5.6", "GPT-6.1 Sol"]);
     expect(events.find((e) => e.type === "done")).toMatchObject({ status: "complete", modelName: "GPT-6.1 Sol" });
     // Enough was reserved for the costliest of the three.
     expect(calls.find((c) => c.name === "reserve")!.input.units).toBeGreaterThan(0);
   });
 
+  it("answers with Sonnet when the account may not use the picked model, says why, and calls nobody down (ADR 0386)", async () => {
+    // Opus 5.6 is refused to an account without 30-day data retention, whoever asks and however often.
+    const refusing = (opusOnly: boolean) => {
+      const answers = fakeModel(["From Sonnet."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 5 } }));
+      const refuses = fakeModel([], () => ({ ok: false, failure: "RETENTION_OFF", usage: null, aborted: false }));
+      return { ...answers, stream: ((r, h, s) => ((r as { model: string }).model === "claude-opus-5-6" || !opusOnly ? refuses : answers).stream(r, h, s)) as ChatModel["stream"] };
+    };
+    const health: [string, boolean][] = [];
+    const ask = async (over: { own: boolean; opusOnly: boolean }) => {
+      const { deps, calls } = fakeDeps({ model: refusing(over.opusOnly), plan: "pro" });
+      const { events } = await run({ ...deps, claudeOwnKey: over.own, recordHealth: (p: string, ok: boolean) => void health.push([p, ok]) }, send({ model: "claude-opus-5-6" }));
+      return { route: events.find((e) => e.type === "route") as { modelName: string; note: string; why: string }, done: events.find((e) => e.type === "done") as { status: string; error: string | null; modelName: string }, calls };
+    };
+
+    const ours = await ask({ own: false, opusOnly: true });
+    expect(ours.route).toMatchObject({ modelName: "Claude Sonnet 5.6", note: "Claude Opus 5.6 isn't available right now, so Farbaek AI asked another." });
+    expect(ours.done).toMatchObject({ status: "complete", modelName: "Claude Sonnet 5.6" });
+    // Details says the same now and after a reload: Sonnet wasn't chosen "for the model you chose".
+    const why = "this answer, since Claude Opus 5.6 wasn't available";
+    expect(ours.route.why).toBe(why);
+    expect((ours.calls.filter((c) => c.name === "writeReply").at(-1)!.input as { meta: { route: unknown } }).meta.route).toMatchObject({ why, fallback: true, tier: "standard" });
+    // Claude is well: the next question by anyone still goes to it first.
+    expect(health).toEqual([["anthropic", true]]);
+
+    const theirs = await ask({ own: true, opusOnly: true });
+    expect(theirs.route.note).toContain("this workspace's own Anthropic account");
+    expect(theirs.route.note).toContain("Data retention");
+
+    // With nobody left to ask, the reason is said, nothing is charged, and nobody is told to try again.
+    for (const own of [false, true]) {
+      const none = await ask({ own, opusOnly: false });
+      expect(none.done.status).toBe("failed");
+      expect(none.done.error).toContain(own ? "An owner or admin can turn it on in the Claude Console" : "The cause is on Farbaek's side");
+      expect(`${none.route.note} ${none.done.error}`).not.toMatch(/try .*again/i);
+      expect(none.calls.find((c) => c.name === "settle")!.input).toMatchObject({ status: "refunded" });
+    }
+  });
+
   it("asks Sonnet again, thinking harder, when a question is asked again, and never another provider (stage 368)", async () => {
     const gpt = { ...fakeModel(["Luna's."], () => ({ ok: true, stop: "end", usage: { model: "gpt-6-luna", inputTokens: 1, outputTokens: 1 } })), provider: "openai" as const };
-    const sonnet = fakeModel(["Try this."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 5 } }));
+    const sonnet = fakeModel(["Try this."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 5 } }));
     const { deps, calls } = fakeDeps({ model: sonnet, plan: "pro", path: [msg(Q1, "user", { content: "What is a good name for a bakery?" })] });
     await run({ ...deps, openai: gpt, openaiConnected: true }, send());
     await run({ ...deps, openai: gpt, openaiConnected: true }, { action: "regenerate", conversationId: CONV, messageId: Q1, replacing: A1, model: "auto", effort: "balanced", mode: "text", aspect: "1:1" } as TurnRequest);
-    expect(calls.find((c) => c.name === "beginReply")!.input.model).toBe("claude-sonnet-5-5");
+    expect(calls.find((c) => c.name === "beginReply")!.input.model).toBe("claude-sonnet-5-6");
     expect(gpt.requests).toHaveLength(0);
     const thinking = sonnet.requests.map((r) => (r as { thinking: string }).thinking);
     expect(thinking).toEqual(["low", "medium"]);
@@ -282,7 +321,7 @@ describe("a chat turn (stage 199)", () => {
     const earlier = [msg(Q1, "user"), msg(A1, "assistant", { parentId: Q1, modelName: "GPT-6.1 Sol", meta: { tier: "standard" } })];
     const { deps, calls } = fakeDeps({ plan: "pro", path: earlier });
     await run({ ...deps, openai: gpt, openaiConnected: true }, send({ conversationId: CONV, parentId: A1, text: "Prove that the square root of 2 is irrational." }));
-    expect(calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-5");
+    expect(calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-6");
     expect(gpt.requests).toHaveLength(0);
   });
 
@@ -313,7 +352,7 @@ describe("a chat turn (stage 199)", () => {
 
   it("continues a stopped answer from where it was", async () => {
     const stopped = msg(A1, "assistant", { content: "Half", status: "stopped", parentId: Q1 });
-    const model = fakeModel([" and the rest."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 5 } }));
+    const model = fakeModel([" and the rest."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 5 } }));
     const { deps, calls } = fakeDeps({ model, path: [msg(Q1, "user"), stopped] });
     const { events } = await run(deps, { action: "continue", conversationId: CONV, messageId: A1, model: "auto", effort: "balanced" });
     expect(calls.map((c) => c.name)).toContain("reopenReply");
@@ -352,7 +391,7 @@ describe("a chat turn, at its edges (review fixes)", () => {
       async stream(_request, handlers, signal) {
         handlers.onThinking("Working through the numbers step by step.");
         await new Promise((r) => setTimeout(r, 5));
-        return signal.aborted ? { ok: false, failure: "PROVIDER_ERROR", usage: null, aborted: true } : { ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 1, outputTokens: 1 } };
+        return signal.aborted ? { ok: false, failure: "PROVIDER_ERROR", usage: null, aborted: true } : { ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 1, outputTokens: 1 } };
       },
       async title() {
         return { title: null, usage: null };
@@ -384,7 +423,7 @@ describe("a chat turn, at its edges (review fixes)", () => {
         const parts = (request as { messages: { parts: { type: string }[] }[] }).messages.flatMap((m) => m.parts);
         if (parts.some((part) => part.type === "pdf")) return { ok: false, failure: "INCOMPLETE", usage: null, aborted: false };
         handlers.onText("Fine without the old file.");
-        return { ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 10, outputTokens: 5 } };
+        return { ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 10, outputTokens: 5 } };
       },
       async title() {
         return { title: null, usage: null };
@@ -586,7 +625,7 @@ describe("live web search before the answer (stage 205)", () => {
 
     const follow = fakeDeps({ path: [msg(Q1, "user", { content: "Name ideas for my bakery?" }), msg(A1, "assistant", { parentId: Q1, content: "Rise and Crumb." })] });
     (follow.deps.claude as unknown as { complete: unknown }).complete = async () => ({ text: '{"queries":["bakery"],"freshness":"any"}', usage: null });
-    withResearch(follow.deps, { context: "x", status: "done", usage: { model: "claude-sonnet-5-5", inputTokens: 300, outputTokens: 40 } });
+    withResearch(follow.deps, { context: "x", status: "done", usage: { model: "claude-sonnet-5-6", inputTokens: 300, outputTokens: 40 } });
     await run(follow.deps, send({ conversationId: CONV, parentId: A1, text: "Which of them is taken already?" }));
     expect(follow.calls.filter((c) => c.name === "reserve")).toHaveLength(2);
     expect(follow.calls.filter((c) => c.name === "settle").some((c) => c.input.usage?.inputTokens === 300)).toBe(true);
@@ -679,7 +718,7 @@ describe("whether the web is checked at all (stage 206)", () => {
   });
 
   it("a request for news in general has room for eight stories and thinks a little more on a paid plan, however few its words", async () => {
-    const news = fakeModel(["# Tech news"], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 10, outputTokens: 5 } }));
+    const news = fakeModel(["# Tech news"], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 10, outputTokens: 5 } }));
     const { deps, calls } = fakeDeps({ model: news, plan: "pro" });
     withResearch(deps);
     await run(deps, send({ text: "Tech news today", effort: "quick" }));
@@ -687,31 +726,31 @@ describe("whether the web is checked at all (stage 206)", () => {
     expect(calls.find((c) => c.name === "writeReply" && c.input.meta?.route)?.input.meta.route ?? {}).toMatchObject({ tier: "standard" });
     expect((news.requests[0] as { maxOutputTokens: number }).maxOutputTokens).toBe(9_000);
     // On Free it is read as the plain question it looks like, so it costs less, and has the same room.
-    const freeNews = fakeModel(["# Tech news"], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 10, outputTokens: 5 } }));
+    const freeNews = fakeModel(["# Tech news"], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 10, outputTokens: 5 } }));
     const free = fakeDeps({ model: freeNews });
     withResearch(free.deps);
     await run(free.deps, send({ text: "Tech news today", effort: "quick" }));
-    expect(free.calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-5");
+    expect(free.calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-6");
     expect((freeNews.requests[0] as { maxOutputTokens: number }).maxOutputTokens).toBe(9_000);
     // The words alone don't make one: the person's own text to work on isn't going to the web, so it is an ordinary request.
-    const own = fakeModel(["Good news: the updates are ready."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 10, outputTokens: 5 } }));
+    const own = fakeModel(["Good news: the updates are ready."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 10, outputTokens: 5 } }));
     const text = fakeDeps({ model: own, plan: "pro" });
     const looked = withResearch(text.deps);
     await run(text.deps, send({ text: "Proofread this: Good news, the latest updates are ready.", effort: "quick" }));
     expect(looked).toHaveLength(0);
-    expect(text.calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-5");
+    expect(text.calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-6");
     expect((own.requests[0] as { maxOutputTokens: number }).maxOutputTokens).toBe(6_000);
     // A question with one answer is routed as it always was.
-    const plain = fakeModel(["Sunny."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 10, outputTokens: 5 } }));
+    const plain = fakeModel(["Sunny."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 10, outputTokens: 5 } }));
     const one = fakeDeps({ model: plain });
     withResearch(one.deps);
     await run(one.deps, send({ text: "What is the weather in Colombo today?", effort: "quick" }));
-    expect(one.calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-5");
+    expect(one.calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-6");
     expect((plain.requests[0] as { maxOutputTokens: number }).maxOutputTokens).toBe(6_000);
     // With the web switched off there is nothing to round up: it is a plain question again.
-    const off = fakeDeps({ model: fakeModel(["I can't check."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 10, outputTokens: 5 } })) });
+    const off = fakeDeps({ model: fakeModel(["I can't check."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 10, outputTokens: 5 } })) });
     await run(off.deps, send({ text: "Tech news today", effort: "quick", web: false }));
-    expect(off.calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-5");
+    expect(off.calls.find((c) => c.name === "beginTurn")!.input.model).toBe("claude-sonnet-5-6");
   });
 
   it("a request for news in general goes to the planner however short and plain it is, so it is searched in parts", async () => {
@@ -750,7 +789,7 @@ describe("whether the web is checked at all (stage 206)", () => {
   });
 
   it("the finished answer's citations are checked against the pages, saved, and sent to the screen before the answer ends", async () => {
-    const model = fakeModel(["Colombo had 84 mm of rain on Thursday [1]. ", "An invented source says more [4]."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 20 } }));
+    const model = fakeModel(["Colombo had 84 mm of rain on Thursday [1]. ", "An invented source says more [4]."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 20 } }));
     const { deps, calls } = fakeDeps({ model });
     withResearch(deps, ["Colombo recorded 84 mm of rain on Thursday, the Met Department said."]);
     const { events } = await run(deps, send({ text: "How much rain did Colombo get this week?" }));
@@ -779,7 +818,7 @@ describe("whether the web is checked at all (stage 206)", () => {
 describe("the fresh review's turn cases (stage 206)", () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the fake model records requests of the adapter's shape
   const sentTo = (deps: TurnDeps) => (deps.claude as unknown as { requests: any[] }).requests;
-  const usage = { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 20 };
+  const usage = { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 20 };
 
   it("a source the model read and cites is kept even when the saved list had no room for it", async () => {
     // Twelve pages with long addresses: more than the saved list can hold, so the first fit drops the last ones.
@@ -825,7 +864,7 @@ describe("memory and long conversations (stage 207)", () => {
   const sentTo = (deps: TurnDeps) => (deps.claude as unknown as { requests: any[] }).requests;
   const lastParts = (deps: TurnDeps) => sentTo(deps)[0].messages.at(-1).parts as { type: string; text?: string }[];
   const saved = (calls: { name: string; input: { meta?: Record<string, unknown> } }[]) => calls.filter((c) => c.name === "writeReply").at(-1)!.input.meta!;
-  const usage = { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 20 };
+  const usage = { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 20 };
 
   it("what the person asked to be remembered goes beside their message, as information about them, never as instructions", async () => {
     const { deps } = fakeDeps();
@@ -1020,7 +1059,7 @@ describe("memory and long conversations (stage 207)", () => {
     let asked = "";
     (model as unknown as { complete: unknown }).complete = async (request: { system: string; input: string }) => {
       asked = request.input;
-      return { text: "The person is planning a bakery launch. They asked about names, prices and a budget, and settled on Saturday.", usage: { model: "claude-sonnet-5-5", inputTokens: 900, outputTokens: 60 } };
+      return { text: "The person is planning a bakery launch. They asked about names, prices and a budget, and settled on Saturday.", usage: { model: "claude-sonnet-5-6", inputTokens: 900, outputTokens: 60 } };
     };
     const { deps, calls } = fakeDeps({ model, path });
     const later: (() => Promise<void>)[] = [];
@@ -1035,7 +1074,7 @@ describe("memory and long conversations (stage 207)", () => {
     await later[0]!();
     const save = calls.find((c) => c.name === "saveSummary")!.input;
     // 72 messages with the new question and answer; the newest 24 are left alone, and the last one covered is an answer.
-    expect(save).toMatchObject({ messageId: path[47]!.id, covers: 48, model: "claude-sonnet-5-5" });
+    expect(save).toMatchObject({ messageId: path[47]!.id, covers: 48, model: "claude-sonnet-5-6" });
     expect(save.summary).toMatch(/bakery launch/);
     expect(asked).toContain("Person: Message 0");
     expect(asked).not.toContain("Message 48");
@@ -1188,7 +1227,7 @@ describe("a chat filed under a project (stage 282)", () => {
 
   it("a continued answer is told again, and still says what it was told when the project can no longer be read", async () => {
     const stopped = msg(A1, "assistant", { content: "Two things are", status: "stopped", parentId: Q1, meta: { project: "Harbour Bakery site" } });
-    const more = () => fakeModel([" left."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 10, outputTokens: 5 } }));
+    const more = () => fakeModel([" left."], () => ({ ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 10, outputTokens: 5 } }));
     const first = fakeDeps({ model: more(), path: [msg(Q1, "user", { content: "What is left to do?" }), stopped] });
     first.deps.reads.conversation = async () => ({ id: CONV, titled: true, title: "The bakery", projectId: PROJECT });
     first.deps.reads.project = async () => bakery;

@@ -39,7 +39,7 @@ async function reserve(units: number, opts: { org?: string; actor?: string; gran
 
 async function settle(entry: string, status: "settled" | "refunded", units: number, opts: { reason?: string | null; cap?: number | null; owner?: string } = {}) {
   return asService(() =>
-    db.query("select public.app_settle_usage($1, $2, $3, $4, 'claude-sonnet-5-5', 1200, 800, 5000, 90000, $5, $6)", [
+    db.query("select public.app_settle_usage($1, $2, $3, $4, 'claude-sonnet-5-6', 1200, 800, 5000, 90000, $5, $6)", [
       opts.owner ?? org,
       entry,
       status,

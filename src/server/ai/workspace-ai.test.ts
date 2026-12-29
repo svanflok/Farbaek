@@ -97,7 +97,7 @@ describe("metering on the workspace's own key", () => {
     } as unknown as AiUsageDeps;
     return { deps, calls };
   }
-  const usage = { model: "claude-sonnet-5-5", inputTokens: 1_000, outputTokens: 200 };
+  const usage = { model: "claude-sonnet-5-6", inputTokens: 1_000, outputTokens: 200 };
 
   it("never touches Farbaek's allowance, and logs each settled call's real tokens", async () => {
     const { deps, calls } = base();

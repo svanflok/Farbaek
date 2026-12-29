@@ -56,7 +56,7 @@ describe("the suggested prices", () => {
   it("guides turns from the rate card: a fast model goes about twenty times as far as a standard one", () => {
     const units = planEconomics(SUGGESTED_PLANS[1]!).allowance.aiUnits;
     const fast = chatTurnsGuide(units, "gpt-6-luna");
-    const standard = chatTurnsGuide(units, "claude-sonnet-5-5");
+    const standard = chatTurnsGuide(units, "claude-sonnet-5-6");
     expect(fast).toBeGreaterThan(standard * 15);
     expect(standard).toBeGreaterThan(0);
   });

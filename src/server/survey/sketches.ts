@@ -50,6 +50,7 @@ const FAILURES = {
   PROVIDER_ERROR: "Reading the sketches didn't finish, so it wasn't counted. Try again.",
   PROVIDER_OFF: "Farbaek's AI is off right now, so the sketches weren't read and nothing was counted. The cause is on Farbaek's side: trying again won't help until it's put right.",
   OWN_KEY_OFF: "Claude didn't accept this workspace's own AI key, so the sketches weren't read and nothing was counted. An owner or admin can check the key, and its credit, in Settings.",
+  RETENTION_OFF: "Claude only offers this model to an Anthropic account with 30-day data retention, and this workspace's own account doesn't have it on, so the sketches weren't read and nothing was counted. An owner or admin can turn it on in the Claude Console, under Data retention.",
 } as const satisfies Record<ClaudeFailure, string>;
 
 type Deps = WriteDeps & AiUsageDeps & FreeUsageDeps & SurveyDraftDeps;
@@ -143,6 +144,7 @@ const CHECK_FAILURES = {
   PROVIDER_ERROR: "The check against the sketch didn't finish, so it wasn't counted.",
   PROVIDER_OFF: "Farbaek's AI is off right now, so the plan wasn't checked against the sketch and nothing was counted. The cause is on Farbaek's side.",
   OWN_KEY_OFF: "Claude didn't accept this workspace's own AI key, so the plan wasn't checked against the sketch and nothing was counted. An owner or admin can check the key in Settings.",
+  RETENTION_OFF: "Claude only offers this model to an Anthropic account with 30-day data retention, and this workspace's own account doesn't have it on, so the plan wasn't checked against the sketch and nothing was counted. An owner or admin can turn it on in the Claude Console, under Data retention.",
 } as const satisfies Record<ClaudeFailure, string>;
 
 /**

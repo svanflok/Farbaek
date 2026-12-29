@@ -29,6 +29,7 @@ import {
 import { verificationSetup } from "@/core/realityloop/verification";
 import { sha256Hex } from "@/core/trust/canonical-json";
 import type { WithheldPermissions } from "@/core/workspace/permissions";
+import { OFF_NOT_COUNTED } from "@/server/ai/contract-drafter";
 import { FAILURE_TEST_PROMPT, failureTestMessage, type FailureTestWriter } from "@/server/ai/failure-test-writer";
 import { routeModel } from "@/server/ai/routing";
 import type { AgentStore } from "@/server/agent/service";
@@ -66,6 +67,7 @@ const AI_FAILURES = {
   INCOMPLETE: "The test came back incomplete, so it wasn't counted. Try again.",
   PROVIDER_BUSY: "The AI provider is busy, so it wasn't counted. Try again in a minute.",
   PROVIDER_ERROR: "The test wasn't written, so it wasn't counted. Try again.",
+  ...OFF_NOT_COUNTED,
 } as const;
 
 /** The proposal's scenarios and what a trial needs, worked out from the proposal and the project's own files. */

@@ -37,6 +37,7 @@ import { getBuiltInSkill } from "@/content/skills";
 import type { IntentContract } from "@/core/realityloop/contract";
 import { passportBrief, type ContextPassport } from "@/core/realityloop/context-passport";
 import { callModel, stepUnits, type GatewayDeps, type GatewayModel } from "@/server/agent/gateway";
+import { unusable } from "@/server/ai/whole-answer";
 import { prepareAgentProposal, type AgentStore, type ProposalChecks } from "@/server/agent/service";
 import { log } from "@/server/observability/log";
 import { codeFromDatabaseError, fail, MESSAGES, requirePermission, type WriteResult } from "@/server/workspace/use-cases";
@@ -625,7 +626,7 @@ async function execute(
       const lease = { expiresAt: new Date(startedAt + 2 * CLOUD_RUN_MAX_MINUTES * 60_000).toISOString(), projects: [r.task.projectId], capabilities: ["model" as const], actionsPerHour: 5_000 };
       const result = await callModel(deps.gateway.deps, deps.gateway.model, { agentId: `run:${runId}`, orgId: person.orgId, userId: person.userId, role: person.role, name: "Farbaek Agent", lease }, r.designPass ? { ...request, design: true } : request, signal, budget);
       if (!result.ok) throw new FarbaekApiError(result.status, result.code, result.message);
-      if (result.value.message.stop_reason !== "refusal") spentUnits += stepUnits(result.value.message);
+      if (!unusable(result.value.message.stop_reason)) spentUnits += stepUnits(result.value.message);
       // The gateway's reply is Claude's message as it came; its content blocks all carry a type.
       return result.value as ModelStepReply;
     };

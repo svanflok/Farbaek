@@ -65,7 +65,7 @@ async function runPropose(runId: string, task: string, opts: { actor?: string; s
   const version = (await q<{ version: number }>("select version from public.tasks where id = $1", [task]))[0]!.version;
   const content = "# Readme\nRun pnpm test.\n";
   const rows = await q<{ id: string }>(
-    "select public.app_create_run_proposal($1, $2, $3, 1, $4, $5, '[]', '[]', $6, 'claude-sonnet-5-5', 100, 50, $7, $8, $9, 1000, $10, $11) as id",
+    "select public.app_create_run_proposal($1, $2, $3, 1, $4, $5, '[]', '[]', $6, 'claude-sonnet-5-6', 100, 50, $7, $8, $9, 1000, $10, $11) as id",
     [
       runId,
       task,
@@ -131,9 +131,9 @@ describe("starting runs", () => {
 describe("progress and events", () => {
   it("appends events and adds up usage, then ends exactly once", async () => {
     const id = await start(await approvedTask("Progress"));
-    await update(id, { status: "working", model: "claude-sonnet-5-5", steps: 1, input: 1200, output: 300, events: [{ kind: "model", payload: { text: "Reading." } }, { kind: "tool", payload: { tool: "read_file", target: "README.md", status: "done" } }] });
+    await update(id, { status: "working", model: "claude-sonnet-5-6", steps: 1, input: 1200, output: 300, events: [{ kind: "model", payload: { text: "Reading." } }, { kind: "tool", payload: { tool: "read_file", target: "README.md", status: "done" } }] });
     await update(id, { steps: 1, input: 800, output: 100 });
-    expect(await run(id)).toMatchObject({ status: "working", steps: 2, input_tokens: 2000, model: "claude-sonnet-5-5" });
+    expect(await run(id)).toMatchObject({ status: "working", steps: 2, input_tokens: 2000, model: "claude-sonnet-5-6" });
     expect((await admin<{ kind: string }>("select kind from public.agent_run_events where run_id = $1 order by id", [id])).map((e) => e.kind)).toEqual(["model", "tool"]);
 
     await update(id, { status: "finished", outcome: "Finished.", finish: { summary: "Done." } });

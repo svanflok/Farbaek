@@ -33,7 +33,7 @@ describe("keeping what was read", () => {
         unreadable: ["the distance between 3 and 4", ""],
       },
       ["sketch-a.jpg", "sketch-b.jpg"],
-      "claude-sonnet-5-5",
+      "claude-sonnet-5-6",
       new Date("2026-11-23T10:00:00Z"),
     );
     expect(record.readings).toEqual([
@@ -46,7 +46,7 @@ describe("keeping what was read", () => {
 
   it("shows a photo's name only when it has no hidden characters", () => {
     const rtl = String.fromCharCode(0x202e);
-    const record = acceptSketch({ readings: [{ image: 1, kind: "point", text: "3", from: "", to: "", near: "" }], unreadable: [] }, ["north.jpg", `sketch${rtl}gpj.exe`], "claude-sonnet-5-5", new Date("2026-11-23T10:00:00Z"));
+    const record = acceptSketch({ readings: [{ image: 1, kind: "point", text: "3", from: "", to: "", near: "" }], unreadable: [] }, ["north.jpg", `sketch${rtl}gpj.exe`], "claude-sonnet-5-6", new Date("2026-11-23T10:00:00Z"));
     expect(record.files).toEqual(["north.jpg", "Sketch 2"]);
     expect(record.readings[0]!.file).toBe("Sketch 2");
     expect(sketchFileName("  field  book.jpg ", 0)).toBe("field book.jpg");
@@ -56,7 +56,7 @@ describe("keeping what was read", () => {
   it("is part of the plan's record, and left out of the approval fingerprint while empty", async () => {
     const before = emptyDocument();
     expect(surveyDocumentSchema.parse({ ...before, sketch: undefined }).sketch).toBeNull();
-    const sketch: SketchRecord = { model: "claude-sonnet-5-5", readAt: "2026-11-23T10:00:00.000Z", files: ["a.jpg"], readings: [reading({ text: "40.00", from: "1", to: "2" })], unreadable: [] };
+    const sketch: SketchRecord = { model: "claude-sonnet-5-6", readAt: "2026-11-23T10:00:00.000Z", files: ["a.jpg"], readings: [reading({ text: "40.00", from: "1", to: "2" })], unreadable: [] };
     expect(surveyDocumentSchema.safeParse({ ...before, sketch }).success).toBe(true);
     const { sketch: _gone, ...older } = before;
     void _gone;
@@ -159,7 +159,7 @@ describe("checking a reading against the coordinates", () => {
 
 describe("what the sketches add to the plan's checks", () => {
   const sketch: SketchRecord = {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     readAt: "2026-11-23T10:00:00.000Z",
     files: ["sketch.jpg"],
     readings: [reading({ id: "r1", text: "40.00", from: "1", to: "2" }), reading({ id: "r2", text: "30.50", from: "2", to: "3" }), reading({ id: "r3", kind: "point", text: "17" })],

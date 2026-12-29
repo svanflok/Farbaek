@@ -15,7 +15,7 @@ import type { OrgRole } from "@/server/workspace/types";
 import type { WriteDeps } from "@/server/workspace/use-cases";
 import { draftSurveyPlan, findLettering, imageTypeOf, namedPoints, pdfPages, readSurveyPhotos, scanName, scanTypeOf, type SurveyDraftDeps } from "./drafting";
 
-const usage = { model: "claude-sonnet-5-5", inputTokens: 1_200, outputTokens: 400, cacheWriteTokens: 0, cacheReadTokens: 0 };
+const usage = { model: "claude-sonnet-5-6", inputTokens: 1_200, outputTokens: 400, cacheWriteTokens: 0, cacheReadTokens: 0 };
 const BRIEF = "Lot A is points 1 2 4 6, called Sample Watta.";
 const OUTPUT: DraftOutput = {
   lots: [{ label: "A", sup: "", note: "", corners: ["1", "2", "4", "6"], evidence: "Lot A is points 1 2 4 6" }],
@@ -32,7 +32,7 @@ const OUTPUT: DraftOutput = {
 /** A labelled fake drafter: it never calls a model. */
 function fakeDrafter(result: SurveyDraftOutcome, copies: (SurveyFiguresOutcome | "throws")[] = [], list: SurveyInventoryOutcome | "throws" = { ok: false, failure: "PROVIDER_ERROR", usage: null }, letters: SurveyLetteringOutcome | "throws" = "throws") {
   const d = {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     maxOutputTokens: 12_000,
     requests: [] as unknown[],
     passes: [] as number[],
@@ -99,7 +99,7 @@ describe("drafting from the surveyor's description", () => {
     let chosen = "";
     const r = await draftSurveyPlan(f.deps, { family: "anthropic", create: (s) => ((chosen = s.model), drafter) }, { ...common, brief: BRIEF });
     // Routed as the trial, so every tester sees the real quality, whatever their plan.
-    expect(chosen).toBe("claude-sonnet-5-5");
+    expect(chosen).toBe("claude-sonnet-5-6");
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const sent = drafter.requests[0] as DraftRequest;
@@ -108,7 +108,7 @@ describe("drafting from the surveyor's description", () => {
     expect(JSON.stringify(sent)).not.toMatch(/500000|600000/);
     expect(f.calls.map((c) => c.name)).toEqual(["reserve", "settle", "record"]);
     expect(f.calls[0]!.input).toEqual({ orgId: "o1", actor: "u1", key: "key-1", operation: "survey_draft", units: expect.any(Number) });
-    expect(f.calls[2]!.input).toEqual({ orgId: "o1", actor: "u1", projectId: "p1", operation: "survey_draft", model: "claude-sonnet-5-5", accepted: 2, dropped: 1, questions: 1 });
+    expect(f.calls[2]!.input).toEqual({ orgId: "o1", actor: "u1", projectId: "p1", operation: "survey_draft", model: "claude-sonnet-5-6", accepted: 2, dropped: 1, questions: 1 });
     expect(r.value.document.lots.map((l) => l.label)).toEqual(["A"]);
     expect(r.value.document.sheet.landName).toBe("Sample Watta");
     // "Imaginary District" isn't in the brief.
@@ -434,7 +434,7 @@ describe("finding where an old plan's words stand, to measure their lettering", 
     expect(drafter.requests).toEqual([{ images: [image] }]);
     expect(f.calls.map((c) => c.name)).toEqual(["reserve", "settle", "record"]);
     expect(f.calls[0]!.input).toMatchObject({ operation: "survey_read" });
-    expect(f.calls[2]!.input).toEqual({ orgId: "o1", actor: "u1", projectId: "p1", operation: "survey_read", model: "claude-sonnet-5-5", accepted: 1, dropped: 1, questions: 0 });
+    expect(f.calls[2]!.input).toEqual({ orgId: "o1", actor: "u1", projectId: "p1", operation: "survey_read", model: "claude-sonnet-5-6", accepted: 1, dropped: 1, questions: 0 });
   });
 
   it("gives back a read that failed, or that found no words it could use", async () => {

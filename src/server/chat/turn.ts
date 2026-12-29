@@ -125,8 +125,8 @@ const WEB_FRAME_TOKENS = 1_000;
 const PLANNER_INPUT_TOKENS = 1_500;
 /** A deep task's second small call: the task, the searches run and the titles found. */
 const GAP_INPUT_TOKENS = 1_200;
-/** A summary of a long conversation's earlier part (stage 207): at most about 350 words, with room to think first, which counts. */
-const SUMMARY_OUTPUT_TOKENS = 2_500;
+/** A summary of a long conversation's earlier part (stage 207): at most about 350 words, with room to think first, which counts. One cut short isn't kept, and is asked for again after the next answer, so the room is generous (ADR 0386). */
+const SUMMARY_OUTPUT_TOKENS = 4_000;
 
 /** What a turn answers when its conversation can't take another message. A run with no person there to start a new chat reads it. */
 export const CONVERSATION_FULL = "This conversation is as long as a conversation can be. Start a new chat to carry on.";
@@ -159,6 +159,14 @@ const FAILED_TEXT: Record<string, string> = {
   PROVIDER_BUSY: "The AI is busy right now, so this wasn't counted. Try again in a minute.",
   PROVIDER_ERROR: "The answer didn't finish, so it wasn't counted. Try again.",
 };
+/**
+ * A model Claude won't use for this account until it keeps requests for 30 days, Opus 5.6 among them (stage 373, ADR 0386). Asking it
+ * again can't help, so nobody is told to: on a workspace's own key they can turn it on, and on Farbaek's it is Farbaek's to put right.
+ */
+const retentionOff = (model: string, ownKey: boolean) =>
+  ownKey
+    ? { why: `${modelName(model)} needs 30-day data retention, and this workspace's own Anthropic account doesn't have it on`, what: "An owner or admin can turn it on in the Claude Console, under Data retention." }
+    : { why: `${modelName(model)} isn't available right now`, what: "The cause is on Farbaek's side. Choose another model to go on." };
 const FAILED_IMAGE: Record<string, string> = {
   REFUSED: "The image service declined to make that picture, so it wasn't counted. Reword the description and try again.",
   INCOMPLETE: "No picture came back, so it wasn't counted. Try again, or reword the description.",
@@ -586,6 +594,8 @@ export async function prepareTurn(deps: TurnDeps, input: { orgId: string; userId
       let saving: Promise<unknown> = Promise.resolve();
       let answering: ChatCandidate = candidates[0]!;
       let fellBack = false;
+      // Said in Details as "chosen for …". An answer another model gave was never chosen for the reason the first one was.
+      const why = () => (fellBack ? `this answer, since ${modelName(candidates[0]!.model)} wasn't available` : routed.reason);
       const save = (status: "streaming" | "complete" | "stopped" | "failed", error: string | null, meta: Record<string, unknown> | null) =>
         deps.writes.writeReply({ orgId, actor, messageId: answerId, content: text, status, model: fellBack ? answering.model : null, error, thinkingMs, meta });
       // Saved every few seconds while it streams and while the model thinks, so a live answer is never taken for an abandoned one.
@@ -628,17 +638,20 @@ export async function prepareTurn(deps: TurnDeps, input: { orgId: string; userId
         let result = await askOnce(messages);
         for (const next of candidates.slice(candidates.indexOf(answering) + 1)) {
           if (result.ok || !mayFallBack(result.failure, result.aborted, added.length > 0)) break;
-          record(answering.provider, false);
+          // The account can't use that model: the provider is well, and every other model of its answers.
+          const off = result.failure === "RETENTION_OFF" ? retentionOff(answering.model, Boolean(deps.claudeOwnKey)) : null;
+          if (!off) record(answering.provider, false);
           answering = next;
           fellBack = true;
           thinkingAt = null;
           thoughtChars = 0;
           try {
             emit({
-            type: "route",
-            modelName: modelName(next.model),
-            note: "That model didn't answer, so Farbaek AI asked another.",
-          });
+              type: "route",
+              modelName: modelName(next.model),
+              note: off ? `${off.why}, so Farbaek AI asked another.${deps.claudeOwnKey ? ` ${off.what}` : ""}` : "That model didn't answer, so Farbaek AI asked another.",
+              why: why(),
+            });
           } catch {
             // Gone.
           }
@@ -744,6 +757,10 @@ export async function prepareTurn(deps: TurnDeps, input: { orgId: string; userId
       } else {
         status = "failed";
         error = FAILED_TEXT[outcome.failure] ?? FAILED_TEXT.PROVIDER_ERROR!;
+        if (outcome.failure === "RETENTION_OFF") {
+          const off = retentionOff(answering.model, Boolean(deps.claudeOwnKey));
+          error = `${off.why}, so this wasn't counted. ${off.what}`;
+        }
       }
       // The answer's citations (stage 206): which sources it cites, and whether the names and numbers of each cited sentence are
       // on the page it cites. A hint for the reader, saved with the sources and sent to the screen before the answer ends.
@@ -758,7 +775,7 @@ export async function prepareTurn(deps: TurnDeps, input: { orgId: string; userId
       }
       // The answer's own facts, written whole: a continued answer no longer says it reached its length limit.
       // The route's facts are kept with the answer: the next question reads its tier and provider, and ratings can later be read by kind.
-      const route = { why: routed.reason, kind: routed.kind, difficulty: routed.difficulty, tier: answering.tier, provider: answering.provider, ...(fellBack ? { fallback: true } : {}) };
+      const route = { why: why(), kind: routed.kind, difficulty: routed.difficulty, tier: answering.tier, provider: answering.provider, ...(fellBack ? { fallback: true } : {}) };
       const finalSave = await save(status, error, { ...(stop ? { stop } : {}), route, ...(searchMeta ? { search: searchMeta } : {}), ...((memoryOutcome ?? continuing?.meta.memory) ? { memory: memoryOutcome ?? continuing?.meta.memory } : {}), ...(toldProject ? { project: toldProject } : {}) });
       if (!finalSave.ok) log("error", "chat.save_failed", { status, reason: finalSave.error.slice(0, 120) });
       try {

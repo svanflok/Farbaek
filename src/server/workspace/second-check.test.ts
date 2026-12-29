@@ -72,7 +72,7 @@ function fakeDeps(over: { role?: OrgRole; proposal?: Partial<StoredProposal>; bi
       changes: [change],
       policyOutcome: "REQUIRE_APPROVAL",
       contractVersion: 1,
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       policy: null,
       expiresAt: "2026-10-25T10:00:00Z",
       plan: { summary: "Guard the quantity.", steps: [], risks: [], checks: [] },
@@ -94,7 +94,7 @@ describe("runSecondCheck", () => {
   it("uses OpenAI when the server has it, meters it, and keeps findings only on files that were sent", async () => {
     const { deps, calls } = fakeDeps();
     const openai = fakeChecker("gpt-6.1-terra", ok("gpt-6.1-terra"));
-    const claude = fakeChecker("claude-sonnet-5-5", ok("claude-sonnet-5-5"));
+    const claude = fakeChecker("claude-sonnet-5-6", ok("claude-sonnet-5-6"));
     const r = await runSecondCheck(deps, { openai, claude: () => claude }, input);
     expect(r).toMatchObject({ ok: true, value: { verdict: "consistent", model: "gpt-6.1-terra", independent: true, truncated: [] } });
     expect(r.ok && r.value.findings[0]!.path).toBeNull();
@@ -108,7 +108,7 @@ describe("runSecondCheck", () => {
     const { deps } = fakeDeps({ billing: "pro", proposal: { model: "claude-haiku-5-5" } });
     const asked: string[] = [];
     const r = await runSecondCheck(deps, { openai: null, claude: (model) => (asked.push(model), fakeChecker(model, ok(model))) }, input);
-    expect(asked).toEqual(["claude-sonnet-5-5"]);
+    expect(asked).toEqual(["claude-sonnet-5-6"]);
     expect(r).toMatchObject({ ok: true, value: { independent: true } });
   });
 
@@ -116,7 +116,7 @@ describe("runSecondCheck", () => {
     for (const billing of ["free", "pro"] as const) {
       const { deps } = fakeDeps({ billing });
       const r = await runSecondCheck(deps, { openai: null, claude: (model) => fakeChecker(model, ok(model)) }, input);
-      expect(r, billing).toMatchObject({ ok: true, value: { model: "claude-sonnet-5-5", independent: false } });
+      expect(r, billing).toMatchObject({ ok: true, value: { model: "claude-sonnet-5-6", independent: false } });
     }
   });
 

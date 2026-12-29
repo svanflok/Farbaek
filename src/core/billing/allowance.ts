@@ -97,6 +97,6 @@ export function lightAllowance(chargeUsd: number, months: 1 | 12, base: { aiUnit
 }
 
 /** Guidance only: about how many typical agent sessions an allowance covers on a model. */
-export function sessionsGuide(aiUnits: number, model: ModelId = "claude-sonnet-5-5"): number {
+export function sessionsGuide(aiUnits: number, model: ModelId = "claude-sonnet-5-6"): number {
   return Math.floor(aiUnits / sampleSessionUnits(model));
 }

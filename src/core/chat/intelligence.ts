@@ -1,6 +1,6 @@
 /**
  * Farbaek AI's intelligence layer for chat (stage 201, ADR 0215; stage 203, ADR 0220; stage 368, ADR 0377). People talk to one
- * assistant, Farbaek AI, and Claude Sonnet 5.5 answers every question, on every plan, unless they pick another model. What the
+ * assistant, Farbaek AI, and Claude Sonnet 5.6 answers every question, on every plan, unless they pick another model. What the
  * question decides is how hard it thinks and how much it may read. Pure: the server supplies what's connected, the plan, which
  * providers are failing right now and what happened earlier in the conversation.
  *
@@ -17,6 +17,7 @@
  *    workspace on its own Claude key never leaves Claude (ADR 0125).
  */
 import { maxTier, TIERS, type Tier } from "@/core/agent/routing";
+import { pickAmong } from "@/core/ai/model-line";
 import { modelName } from "@/core/billing/model-names";
 import { AUTO_PROVIDER, CHAT_AUTO_CEILING, chatModel, modelAt, type ChatProvider, type QuestionKind } from "./ladder";
 import { chatModelOptions, type ChatSetup } from "./models";
@@ -207,7 +208,8 @@ export function planChatRoute(setup: RouteSetup, wanted: string, effort: ChatEff
 
   // Picked by hand. Claude Sonnet picked by name is the model Auto uses, so the question still decides how much it may read.
   const options = chatModelOptions(setup);
-  const picked = options.find((o) => o.id === wanted && o.id !== "auto");
+  const pick = pickAmong(wanted, options.map((o) => o.id));
+  const picked = options.find((o) => o.id === pick && o.id !== "auto");
   const spec = picked ? chatModel(picked.id, setup.overrides) : null;
   if (picked && picked.unavailable === null && spec && can[spec.provider]) {
     const own = at(spec.provider, tier);
@@ -221,7 +223,10 @@ export function planChatRoute(setup: RouteSetup, wanted: string, effort: ChatEff
   return { candidates: standingBy(at(claudeFirst ? AUTO_PROVIDER : other(AUTO_PROVIDER), tier)), kind, difficulty, reason, note };
 }
 
-/** Whether a failed answer may be handed to the next candidate: the provider failed, and nothing has been shown yet. */
+/**
+ * Whether a failed answer may be handed to the next candidate: the provider failed, or won't use that model for this account (the
+ * data retention Opus 5.6 needs, ADR 0386), and nothing has been shown yet.
+ */
 export function mayFallBack(failure: string, aborted: boolean, wroteAnything: boolean): boolean {
-  return !aborted && !wroteAnything && (failure === "PROVIDER_BUSY" || failure === "PROVIDER_ERROR");
+  return !aborted && !wroteAnything && (failure === "PROVIDER_BUSY" || failure === "PROVIDER_ERROR" || failure === "RETENTION_OFF");
 }

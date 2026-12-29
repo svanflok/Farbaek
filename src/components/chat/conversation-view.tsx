@@ -295,7 +295,7 @@ export function ConversationView({ conversation, initialMessages, initialHasEarl
           // Another model took the question: its thinking starts afresh, and the answer names it.
           const id = answerRef.current;
           setLive((l) => (l ? { ...l, thinking: null } : l));
-          setMessages((ms) => ms.map((m) => (m.id === id ? { ...m, modelName: e.modelName } : m)));
+          setMessages((ms) => ms.map((m) => (m.id === id ? { ...m, modelName: e.modelName, meta: { ...m.meta, why: e.why } } : m)));
           toast({ text: e.note, tone: "info" });
         } else if (e.type === "search") {
           // Checking the live web (stage 205): the status line follows it, and the saved facts go on the answer when it ends.

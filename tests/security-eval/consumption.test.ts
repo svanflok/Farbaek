@@ -37,13 +37,13 @@ describe("SE-018 A run spending past its cap", () => {
       family: "anthropic",
       async call(r) {
         requests.push(r);
-        return { ok: true, message: { id: "m", model: "claude-sonnet-5-5", content: [], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } } };
+        return { ok: true, message: { id: "m", model: "claude-sonnet-5-6", content: [], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } } };
       },
     };
     // A prompt padded to make the step expensive, as a looping or manipulated agent might.
     const body = { taskId: TASK, system: "You are the Farbaek Agent.", tools: [], messages: [{ role: "user", content: "x".repeat(200_000) }] };
     const prompt = approxTokens(JSON.stringify(body.system)) + approxTokens(JSON.stringify(body.tools)) + approxTokens(JSON.stringify(body.messages));
-    const worst = (tokens: number) => worstStepUnits("claude-sonnet-5-5", prompt, tokens);
+    const worst = (tokens: number) => worstStepUnits("claude-sonnet-5-6", prompt, tokens);
     const r = await callModel(deps, model, agent, body, undefined, { remainingUnits: worst(STEP_MIN_OUTPUT_TOKENS) - 1 });
     expect(r).toMatchObject({ ok: false, code: "RUN_CAP_REACHED" });
     expect(calls).toEqual([]);

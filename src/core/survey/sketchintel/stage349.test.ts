@@ -227,13 +227,13 @@ const topWord = (text: string, certain: boolean) => ({ id: "r90", file: "s.jpg",
 
 function readAndChecked(o: { word?: ReturnType<typeof topWord> | null; written?: string; uprights?: string[] | null; cross?: { written: string; uprights: string[] | null } } = {}): SurveyDocument {
   const readings = [...NUMBERS, ...(o.word === null ? [] : [o.word ?? topWord("MW", false)])];
-  const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-5", readAt: "2026-12-01T10:00:00Z", files: ["s.jpg"], readings, unreadable: [], drawing: { lines: LINES, symbols: [], areas: [] } } };
+  const base: SurveyDocument = { ...emptyDocument(), codes: commonCodes(), sketch: { model: "claude-sonnet-5-6", readAt: "2026-12-01T10:00:00Z", files: ["s.jpg"], readings, unreadable: [], drawing: { lines: LINES, symbols: [], areas: [] } } };
   const drawn = applySketch(base, interpretDocument(base, PTS)!).document;
   const items = checkItems(drawn, PTS);
   const isTop = (pts: string[]) => pts.join(",") === "4,3" || pts.join(",") === "3,4";
   const verdict = (written: string, uprights: string[] | null) => (it: (typeof items)[number]): SketchCheck["items"][number] => ({ key: it.key, points: it.points, verdict: "drawn", note: "", ...(isTop(it.points) ? { written, ...(uprights ? { uprights } : {}) } : {}) });
   const written = o.written ?? "WF";
-  const check: SketchCheck = { model: "claude-sonnet-5-5", at: "2026-12-01T10:03:00Z", items: items.map(verdict(written, o.uprights === undefined ? [written] : o.uprights)), missing: [] };
+  const check: SketchCheck = { model: "claude-sonnet-5-6", at: "2026-12-01T10:03:00Z", items: items.map(verdict(written, o.uprights === undefined ? [written] : o.uprights)), missing: [] };
   const cross: SketchCheck | undefined = o.cross ? { model: "gpt-6.1-terra", at: "2026-12-01T10:03:00Z", items: items.map(verdict(o.cross.written, o.cross.uprights)), missing: [] } : undefined;
   return { ...drawn, sketch: { ...drawn.sketch!, check, ...(cross ? { crossCheck: cross } : {}) } };
 }

@@ -79,6 +79,7 @@ const FAILURES = {
   PROVIDER_ERROR: "The draft didn't finish, so it wasn't counted. Try again.",
   PROVIDER_OFF: "Farbaek's AI is off right now, so nothing was read or counted. The cause is on Farbaek's side: trying again won't help until it's put right. Everything you enter by hand still works.",
   OWN_KEY_OFF: "Claude didn't accept this workspace's own AI key, so nothing was read or counted. An owner or admin can check the key, and its credit, in Settings.",
+  RETENTION_OFF: "Claude only offers this model to an Anthropic account with 30-day data retention, and this workspace's own account doesn't have it on, so nothing was read and nothing was counted. An owner or admin can turn it on in the Claude Console, under Data retention.",
 } as const satisfies Record<ClaudeFailure, string>;
 
 /** What a read says of an old plan's figures (stage 360): counts of what was copied, never the figures themselves. */

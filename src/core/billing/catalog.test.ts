@@ -104,14 +104,22 @@ describe("plan catalog", () => {
   });
 
   it("prices the research's sample session the same way", () => {
-    // About $0.36 on Sonnet 5.5 and 2.4 cents on Haiku 5.5, with the 30% tokenizer allowance.
-    expect(sampleSessionUnits("claude-sonnet-5-5") * USD_PER_UNIT).toBeCloseTo(0.357, 2);
+    // About $0.36 on Sonnet 5.6, as on Sonnet 5.5, and 2.4 cents on Haiku 5.5, with the 30% tokenizer allowance.
+    for (const id of ["claude-sonnet-5-6", "claude-sonnet-5-5"] as const) expect(sampleSessionUnits(id) * USD_PER_UNIT, id).toBeCloseTo(0.357, 2);
     expect(sampleSessionUnits("claude-haiku-5-5") * USD_PER_UNIT).toBeCloseTo(0.024, 3);
-    expect(costUsd("claude-opus-5-5", { inputTokens: 1_000_000, outputTokens: 0 })).toBe(4);
-    // Sonnet 5 answers what Sonnet 5.5 declined, at its own price, and never takes a Sonnet 5.5 id for its own.
-    for (const id of ["claude-sonnet-5", "claude-sonnet-5-20260630"]) expect(rateFor(id).id, id).toBe("claude-sonnet-5");
-    for (const id of ["claude-sonnet-5-5", "claude-sonnet-5-5-20260901"]) expect(rateFor(id).id, id).toBe("claude-sonnet-5-5");
+    // The 5.6 and 5.5 models cost the same. Opus 5 and 4.8 cost more, and Sonnet 5 more to read from the cache; those answer only what a
+    // newer one declined. Each id finds its own price, with or without a date at its end: "claude-opus-5" and "claude-sonnet-5" are the
+    // beginning of the two newer ones (ADR 0386).
+    const million = { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheWriteTokens: 1_000_000, cacheReadTokens: 1_000_000 };
+    for (const [id, cost] of [["claude-opus-5-6", 29.2], ["claude-opus-5-5", 29.2], ["claude-opus-5", 36.75], ["claude-opus-4-8", 36.75], ["claude-sonnet-5-6", 14.6], ["claude-sonnet-5-5", 14.6], ["claude-sonnet-5", 14.7]] as const) {
+      for (const said of [id, `${id}-20261201`, `${id}@20261201`]) {
+        expect(rateFor(said).id, said).toBe(id);
+        expect(costUsd(said, million), said).toBeCloseTo(cost, 6);
+      }
+    }
     expect(costUsd("unknown-model", { inputTokens: 1_000_000, outputTokens: 0 })).toBe(10);
+    // A newer Claude nobody has priced yet is unknown too, never its older namesake at a lower price.
+    for (const id of ["claude-opus-5-7", "claude-sonnet-5-7", "claude-opus-5-7-20270301", "claude-haiku-5-5-1"]) expect(rateFor(id).id, id).toBe("claude-fable-5-1");
     expect(costUsd("claude-haiku-5-5", { inputTokens: 120_000, outputTokens: 0 })).toBeCloseTo(0.06, 5);
   });
 

@@ -5,6 +5,8 @@
  * only mappings for hunks that were sent and clauses that exist are kept.
  */
 import { approxTokens, reserveUnits } from "@/core/billing/rate-card";
+import { failureCode } from "@/server/ai/claude-status";
+import { OFF_NOT_COUNTED } from "@/server/ai/contract-drafter";
 import { routeModel } from "@/server/ai/routing";
 import { lensForChange } from "@/core/realityloop/intent-lens";
 import { acceptSuggestion, lensRequest, type LensSuggestionMapping } from "@/core/realityloop/lens-suggestion";
@@ -28,6 +30,7 @@ const FAILURES = {
   INCOMPLETE: "The mapping came back incomplete, so it wasn't counted. Try again.",
   PROVIDER_BUSY: "The AI provider is busy, so it wasn't counted. Try again in a minute.",
   PROVIDER_ERROR: "The AI couldn't finish linking these changes, so it wasn't counted. Try again.",
+  ...OFF_NOT_COUNTED,
 } as const;
 
 export async function suggestLensMapping(deps: Deps, source: ModelSource<LensMapper>, input: { orgId: string; userId: string; proposalId: string }): Promise<WriteResult<{ mapped: number; hunks: number; model: string }>> {
@@ -61,7 +64,7 @@ export async function suggestLensMapping(deps: Deps, source: ModelSource<LensMap
   }
   if (!outcome.ok) {
     await refundUsage(deps, { orgId: input.orgId, entryId: reserved.value.entryId, usage: outcome.usage, reason: "failed" });
-    return fail(outcome.failure === "PROVIDER_BUSY" ? "AI_BUSY" : outcome.failure === "REFUSED" ? "AI_REFUSED" : "AI_INCOMPLETE", FAILURES[outcome.failure]);
+    return fail(failureCode(outcome.failure), FAILURES[outcome.failure]);
   }
   await settleUsage(deps, { orgId: input.orgId, entryId: reserved.value.entryId, usage: outcome.usage });
 

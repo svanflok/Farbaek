@@ -191,7 +191,7 @@ export type TurnEvent =
   /** The model is thinking; v is more of its thinking summary (shown while it thinks, never kept). */
   | { type: "thinking"; v: string }
   /** The model that was answering failed before writing anything, and another took the question (ADR 0215). */
-  | { type: "route"; modelName: string; note: string }
+  | { type: "route"; modelName: string; note: string; why: string }
   /**
    * Checking the live web before the answer (stage 205): planning, searching, reading, and for a deep task checking what's
    * missing before a second round (stage 206); then done, failed, off or skipped with the saved facts. A second "done" follows

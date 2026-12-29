@@ -22,6 +22,7 @@ import {
   XIcon,
 } from "@/components/icons";
 import { Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { pickAmong } from "@/core/ai/model-line";
 import { fileSizeLabel } from "@/core/chat/files";
 import type { ChatModelOption } from "@/core/chat/models";
 import { modelToAsk } from "@/core/chat/model-to-ask";
@@ -96,7 +97,9 @@ async function shrink(file: File): Promise<Blob> {
  */
 function ModelPicker({ models, compact, pickModel, onChooseModel }: { models: ChatModelOption[]; compact: boolean; pickModel: boolean; onChooseModel: () => void }) {
   const prefs = useChatPrefs();
-  const current = (pickModel ? models.find((m) => m.id === prefs.model && m.unavailable === null) : undefined) ?? models[0]!;
+  // A saved pick a newer model replaced shows as that model, which is the one that will answer (ADR 0386).
+  const saved = pickAmong(prefs.model, models.map((m) => m.id));
+  const current = (pickModel ? models.find((m) => m.id === saved && m.unavailable === null) : undefined) ?? models[0]!;
   const label = pickModel ? "Model and answer style" : "Answer style";
   return (
     <Menu

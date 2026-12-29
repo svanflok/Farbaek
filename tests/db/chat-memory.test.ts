@@ -18,7 +18,7 @@ const start = (actor: string = USERS.alice) => q<{ id: string }>("select public.
 const ask = (conv: string, parent: string | null, actor: string = USERS.alice) =>
   q<{ id: string }>("select public.app_chat_add_user_message($1, $2, $3, $4, 'What is new?', '{}'::uuid[]) as id", [org, actor, conv, parent]).then((r) => r[0]!.id);
 const begin = (conv: string, parent: string, actor: string = USERS.alice) =>
-  q<{ id: string }>("select public.app_chat_begin_reply($1, $2, $3, $4, 'text', 'claude-sonnet-5-5') as id", [org, actor, conv, parent]).then((r) => r[0]!.id);
+  q<{ id: string }>("select public.app_chat_begin_reply($1, $2, $3, $4, 'text', 'claude-sonnet-5-6') as id", [org, actor, conv, parent]).then((r) => r[0]!.id);
 const write = (msg: string, meta: unknown, actor: string = USERS.alice) =>
   q("select public.app_chat_write_reply($1, $2, $3, 'An answer [1].', 'complete', null, null, null, $4::jsonb)", [org, actor, msg, JSON.stringify(meta)]);
 const remember = (content: string, actor: string = USERS.alice, orgId = org) => q<{ id: string }>("select public.app_chat_remember($1, $2, $3) as id", [orgId, actor, content]).then((r) => r[0]!.id);

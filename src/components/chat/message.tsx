@@ -222,6 +222,16 @@ const HANDOFFS: { to: HandOff; label: string; short: string; hint: string; icon:
   { to: "desktop", label: "See the desktop app", short: "Desktop app", hint: "Opens the page for Farbaek's desktop app, which works on your own computer", icon: DesktopIcon, tone: "text-ink-3" },
 ];
 
+/** The cat beside "Thinking" on a phone, where the answer has no mark of its own. */
+function ThinkingMark() {
+  return (
+    <span className="relative inline-flex size-6 items-center justify-center sm:hidden" aria-hidden>
+      <span className="absolute inset-0 rounded-full bg-accent/10 motion-safe:animate-pulse" />
+      <BrandLogo height={20} />
+    </span>
+  );
+}
+
 export function AnswerMessage({
   message,
   thinking,
@@ -280,27 +290,29 @@ export function AnswerMessage({
       <div className="min-w-0">
       {thinking !== undefined && thinking !== null && streaming ? (
         <div className="mb-2">
-          <button
-            type="button"
-            onClick={() => setShowThinking((v) => !v)}
-            aria-expanded={showThinking}
-            className="tap inline-flex min-h-10 items-center gap-2 rounded-full pr-2 text-sm text-ink-3 hover:text-ink-2"
-          >
-            <span className="relative inline-flex size-6 items-center justify-center sm:hidden" aria-hidden>
-              <span className="absolute inset-0 rounded-full bg-accent/10 motion-safe:animate-pulse" />
-              <BrandLogo height={20} />
-            </span>
-            Thinking
-            {thinking ? <CaretDownIcon size={14} weight="bold" className={`transition-transform duration-150 ${showThinking ? "rotate-180" : ""}`} aria-hidden /> : null}
-          </button>
+          {/* Claude gives its notes on a thought only once the thought is over (ADR 0386): until there is something to open, this is words, not a control. */}
+          {thinking ? (
+            <button
+              type="button"
+              onClick={() => setShowThinking((v) => !v)}
+              aria-expanded={showThinking}
+              className="tap inline-flex min-h-10 items-center gap-2 rounded-full pr-2 text-sm text-ink-3 hover:text-ink-2"
+            >
+              <ThinkingMark />
+              {message.content ? "How it thought" : "Thinking"}
+              <CaretDownIcon size={14} weight="bold" className={`transition-transform duration-150 ${showThinking ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+          ) : (
+            <p role="status" className="flex min-h-10 items-center gap-2 text-sm text-ink-3">
+              <ThinkingMark />
+              {message.content ? "Writing" : "Thinking"}
+            </p>
+          )}
           {showThinking && thinking ? <p className="mt-1 max-w-2xl whitespace-pre-wrap border-l-2 border-line pl-3 text-sm leading-relaxed text-ink-3">{thinking.slice(-1_200)}</p> : null}
         </div>
       ) : waiting ? (
         <div className="flex min-h-8 items-center gap-2 text-sm text-ink-3" role="status">
-          <span className="relative inline-flex size-6 items-center justify-center sm:hidden" aria-hidden>
-            <span className="absolute inset-0 rounded-full bg-accent/10 motion-safe:animate-pulse" />
-            <BrandLogo height={20} />
-          </span>
+          <ThinkingMark />
           {searchLine(search) ?? "Working on it"}
         </div>
       ) : null}

@@ -18,6 +18,7 @@
  * request can never reach a model its plan doesn't include.
  */
 import { getPlan } from "../billing/catalog";
+import { pickAmong } from "../ai/model-line";
 import type { ModelId } from "../billing/rate-card";
 import type { EffectivePlan } from "../billing/trial";
 
@@ -35,8 +36,8 @@ export const TIERS = ["fast", "standard", "strong", "frontier"] as const;
 export type Tier = (typeof TIERS)[number];
 
 export const TIER_MODELS: Record<ModelFamily, Record<Tier, ModelId>> = {
-  // One model for the fast and the standard tier (ADR 0377): Haiku is no longer used.
-  anthropic: { fast: "claude-sonnet-5-5", standard: "claude-sonnet-5-5", strong: "claude-opus-5-5", frontier: "claude-fable-5-1" },
+  // One model for the fast and the standard tier (ADR 0377): Haiku is no longer used. Sonnet 5.6 and Opus 5.6 took the places of the 5.5 models (ADR 0386).
+  anthropic: { fast: "claude-sonnet-5-6", standard: "claude-sonnet-5-6", strong: "claude-opus-5-6", frontier: "claude-fable-5-1" },
   // Gemini has no frontier tier above Argon.
   gemini: { fast: "gemini-3.5-flash-lite", standard: "gemini-3.8-flash", strong: "gemini-4-argon", frontier: "gemini-4-argon" },
 };
@@ -92,7 +93,7 @@ export interface RouteInput {
   family: ModelFamily;
   step: StepKind;
   effort: Effort;
-  /** A model the person pinned, honoured only when the plan includes it (Pro and up). */
+  /** A model the person pinned, honoured only when the plan includes it (Pro and up). One a newer model replaced means that one. */
   pinned?: string | null;
   /** Failed attempts at this step in a row. */
   failures?: number;
@@ -127,7 +128,8 @@ export function route(input: RouteInput): RouteChoice {
   const models = tierModels(input.family, input.overrides);
 
   if (input.pinned) {
-    const pinTier = TIERS.find((t) => models[t] === input.pinned);
+    const pin = pickAmong(input.pinned, TIERS.map((t) => models[t]));
+    const pinTier = pin ? TIERS.find((t) => models[t] === pin) : undefined;
     const canPin = rank(max) >= rank("strong");
     if (pinTier && canPin && allowed.includes(models[pinTier])) {
       return { model: models[pinTier], tier: pinTier, thinking, note: null };

@@ -18,7 +18,7 @@ describe("capUnitsFor", () => {
 
 describe("worstStepUnits", () => {
   it("covers a step that misses the cache and writes its whole output", () => {
-    for (const model of ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"]) {
+    for (const model of ["claude-sonnet-5-6", "claude-opus-5-5", "claude-haiku-5-5"]) {
       const real = costUnits(model, { inputTokens: 40_000, outputTokens: 32_000 });
       const cached = costUnits(model, { inputTokens: 500, cacheReadTokens: 39_500, outputTokens: 32_000 });
       const worst = worstStepUnits(model, 40_000, 32_000);
@@ -30,7 +30,7 @@ describe("worstStepUnits", () => {
   it("allows for an input count that was estimated low", () => {
     const counted = 40_000;
     const actual = Math.floor(counted * INPUT_MARGIN);
-    expect(worstStepUnits("claude-sonnet-5-5", counted, 32_000)).toBeGreaterThanOrEqual(costUnits("claude-sonnet-5-5", { inputTokens: actual, outputTokens: 32_000 }));
+    expect(worstStepUnits("claude-sonnet-5-6", counted, 32_000)).toBeGreaterThanOrEqual(costUnits("claude-sonnet-5-6", { inputTokens: actual, outputTokens: 32_000 }));
   });
 });
 
@@ -57,11 +57,11 @@ describe("affordableOutputTokens (ADR 0040)", () => {
   });
 
   it("gives the longest reply that fits, the full one when there's room, and none when the prompt doesn't fit", () => {
-    const remaining = worstStepUnits("claude-sonnet-5-5", 1_000, 5_000);
-    const allowed = affordableOutputTokens("claude-sonnet-5-5", 1_000, remaining, 32_000);
-    expect(worstStepUnits("claude-sonnet-5-5", 1_000, allowed)).toBeLessThanOrEqual(remaining);
-    expect(worstStepUnits("claude-sonnet-5-5", 1_000, allowed + 1)).toBeGreaterThan(remaining);
-    expect(affordableOutputTokens("claude-sonnet-5-5", 1_000, 1_000_000, 32_000)).toBe(32_000);
-    expect(affordableOutputTokens("claude-sonnet-5-5", 100_000, 1, 32_000)).toBe(0);
+    const remaining = worstStepUnits("claude-sonnet-5-6", 1_000, 5_000);
+    const allowed = affordableOutputTokens("claude-sonnet-5-6", 1_000, remaining, 32_000);
+    expect(worstStepUnits("claude-sonnet-5-6", 1_000, allowed)).toBeLessThanOrEqual(remaining);
+    expect(worstStepUnits("claude-sonnet-5-6", 1_000, allowed + 1)).toBeGreaterThan(remaining);
+    expect(affordableOutputTokens("claude-sonnet-5-6", 1_000, 1_000_000, 32_000)).toBe(32_000);
+    expect(affordableOutputTokens("claude-sonnet-5-6", 100_000, 1, 32_000)).toBe(0);
   });
 });

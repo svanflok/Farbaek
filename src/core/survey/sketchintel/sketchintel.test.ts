@@ -158,7 +158,7 @@ describe("the proposals on the plan", () => {
     ...emptyDocument(),
     codes,
     sheet: { ...emptyDocument().sheet, statedExtent: "140 m2" },
-    sketch: { model: "claude-sonnet-5-5", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [{ id: "r1", file: "sketch.jpg", kind: "road", text: "15'", from: "", to: "", near: "91" }], unreadable: [], drawing: SYNTH_DRAWING },
+    sketch: { model: "claude-sonnet-5-6", readAt: "2026-11-23T10:00:00Z", files: ["sketch.jpg"], readings: [{ id: "r1", file: "sketch.jpg", kind: "road", text: "15'", from: "", to: "", near: "91" }], unreadable: [], drawing: SYNTH_DRAWING },
   });
 
   it("adds each as an item read from a photo, waiting for the surveyor, and the document stays valid", () => {

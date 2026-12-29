@@ -18,7 +18,7 @@ const N0 = 600_000;
 const POINTS = [at("1", E0, N0), at("2", E0 + 20, N0), at("3", E0 + 20, N0 + 20), at("4", E0, N0 + 20), at("5", E0 + 5, N0), at("6", E0 + 5, N0 + 20), at("7", E0 + 0.15, N0 + 10), at("8", E0 + 3, N0 + 12.5)];
 const id = (n: string) => POINTS.find((p) => p.pointId === n)!.id;
 const corner = { id: cornerId(id("8"), id("7")), kind: "square" as const, from: id("7"), to: id("8"), ref: [id("4"), id("1")] as [string, string] };
-const record = (check?: SketchCheck) => sketchRecordSchema.parse({ model: "claude-sonnet-5-5", readAt: "2026-11-24T10:00:00.000Z", files: ["s.jpg"], readings: [], unreadable: [], ...(check ? { check } : {}) });
+const record = (check?: SketchCheck) => sketchRecordSchema.parse({ model: "claude-sonnet-5-6", readAt: "2026-11-24T10:00:00.000Z", files: ["s.jpg"], readings: [], unreadable: [], ...(check ? { check } : {}) });
 const base = (check?: SketchCheck): SurveyDocument =>
   surveyDocumentSchema.parse({
     ...emptyDocument(),
@@ -64,7 +64,7 @@ describe("the check's answer", () => {
       },
       items,
       ["s.jpg"],
-      "claude-sonnet-5-5",
+      "claude-sonnet-5-6",
       new Date("2026-11-24T11:00:00Z"),
       clean,
       hasInvisible,
@@ -80,7 +80,7 @@ describe("the check's answer", () => {
 
 describe("the check's findings", () => {
   const check: SketchCheck = {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     at: "2026-11-24T11:00:00.000Z",
     items: [
       { key: "lot:lotX", points: ["1", "2", "3", "4"], verdict: "drawn", note: "" },

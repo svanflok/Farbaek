@@ -50,6 +50,7 @@ const FAILURES = {
   // Turned away because of the account, not the words (stage 364): trying again can't help, so it isn't suggested.
   PROVIDER_OFF: "Farbaek's AI is off right now. The cause is on Farbaek's side, not in your words, and nothing was counted.",
   OWN_KEY_OFF: "Claude didn't accept this workspace's own AI key, so nothing was read or counted. An owner or admin can check the key, and its credit, in Settings.",
+  RETENTION_OFF: "Claude only offers this model to an Anthropic account with 30-day data retention, and this workspace's own account doesn't have it on, so nothing was read and nothing was counted. An owner or admin can turn it on in the Claude Console, under Data retention.",
 } as const satisfies Record<ClaudeFailure, string>;
 
 /**

@@ -37,7 +37,7 @@ describe("the Why-Graph", () => {
       { revision: 4, change: "edit" as const, createdAt: "2026-10-07T10:00:00Z" },
     ],
     changes: [
-      { taskId: "t2", taskTitle: "Guard quantities", outcome: "Fractions are refused.", reason: "Validate q.", appliedAt: "2026-10-06T10:00:00Z", model: "claude-sonnet-5-5", byAgent: false },
+      { taskId: "t2", taskTitle: "Guard quantities", outcome: "Fractions are refused.", reason: "Validate q.", appliedAt: "2026-10-06T10:00:00Z", model: "claude-sonnet-5-6", byAgent: false },
       { taskId: "t1", taskTitle: "Free shipping", outcome: null, reason: "", appliedAt: "2026-10-05T10:00:00Z", model: null, byAgent: true },
     ],
     docs,
@@ -49,7 +49,7 @@ describe("the Why-Graph", () => {
     expect(g.facts.map((f) => f.kind)).toEqual(["origin", "change", "change", "doc", "doc", "test"]);
     expect(g.facts[0]).toMatchObject({ text: "Imported into the project.", source: { label: "Revision 1", href: "/app/projects/p1/files?path=src%2Flib%2Fcart.ts&history=1" } });
     expect(g.facts[1]).toMatchObject({ text: 'Changed for the task "Free shipping".', detail: null, source: { label: "Task, changed by an agent", href: "/app/tasks/t1" } });
-    expect(g.facts[2]).toMatchObject({ text: 'Changed for the task "Guard quantities", whose outcome is: Fractions are refused.', detail: "The change's reason for this file: Validate q.", source: { label: "Task, written by claude-sonnet-5-5" } });
+    expect(g.facts[2]).toMatchObject({ text: 'Changed for the task "Guard quantities", whose outcome is: Fractions are refused.', detail: "The change's reason for this file: Validate q.", source: { label: "Task, written by claude-sonnet-5-6" } });
     expect(g.facts[5]).toMatchObject({ source: { label: "src/lib/cart.test.ts", href: "/app/projects/p1/files?path=src%2Flib%2Fcart.test.ts" } });
   });
 

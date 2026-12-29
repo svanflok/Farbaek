@@ -45,7 +45,7 @@ describe("Cost Brain", () => {
     operation: "agent_step",
     status: "settled",
     refundReason: null,
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     units: 100,
     inputTokens: 1_000,
     outputTokens: 200,

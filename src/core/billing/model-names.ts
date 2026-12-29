@@ -6,9 +6,13 @@
  */
 export const MODEL_NAMES = {
   "claude-haiku-5-5": "Claude Haiku 5.5",
+  "claude-sonnet-5-6": "Claude Sonnet 5.6",
   "claude-sonnet-5-5": "Claude Sonnet 5.5",
   "claude-sonnet-5": "Claude Sonnet 5",
+  "claude-opus-5-6": "Claude Opus 5.6",
   "claude-opus-5-5": "Claude Opus 5.5",
+  "claude-opus-5": "Claude Opus 5",
+  "claude-opus-4-8": "Claude Opus 4.8",
   "claude-fable-5-1": "Claude Fable 5.1",
   "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
   "gemini-3.8-flash": "Gemini 3.8 Flash",

@@ -53,10 +53,10 @@ const model: ChatModel = {
     asked.push(request as (typeof asked)[number]);
     handlers.onText("Today's news, ");
     handlers.onText("in short.");
-    return { ok: true, stop: "end", usage: { model: "claude-sonnet-5-5", inputTokens: 100, outputTokens: 20 } };
+    return { ok: true, stop: "end", usage: { model: "claude-sonnet-5-6", inputTokens: 100, outputTokens: 20 } };
   },
   async title() {
-    return { title: "News", usage: { model: "claude-sonnet-5-5", inputTokens: 50, outputTokens: 5 } };
+    return { title: "News", usage: { model: "claude-sonnet-5-6", inputTokens: 50, outputTokens: 5 } };
   },
 } as ChatModel;
 
