@@ -25,7 +25,7 @@ export const metadata: Metadata = { title: "Models" };
 
 const TIER_WORDS: Record<Tier, { label: string; use: string }> = {
   fast: { label: "Fast", use: "Reading, searching and planning, quick chat answers, and everything on Free." },
-  standard: { label: "Standard", use: "Writing code, drafting, harder chat questions, and everything in Survey Studio." },
+  standard: { label: "Standard", use: "Writing code, drafting, harder chat questions, and everything in Survey Studio, which moves only to another Sonnet." },
   strong: { label: "Strong", use: "Never chosen by Farbaek. People on Pro and up can pick it in Chat." },
   frontier: { label: "Frontier", use: "Never chosen by Farbaek. People on Max 2x and up can pick it in Chat." },
 };

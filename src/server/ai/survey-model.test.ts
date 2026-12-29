@@ -38,9 +38,13 @@ describe("the one model Survey Studio asks", () => {
     expect(surveyModel("anthropic").model).toBe(SONNET);
   });
 
-  it("follows a switch of its own tier in Office Space", () => {
-    switched.tiers = { standard: "claude-opus-5-5" };
-    expect(surveyModel("anthropic").model).toBe("claude-opus-5-5");
+  it("follows a switch of its own tier to another Sonnet in Office Space, and never to Opus or any other Claude", () => {
+    switched.tiers = { standard: "claude-sonnet-5-5" };
+    expect(surveyModel("anthropic").model).toBe("claude-sonnet-5-5");
+    for (const other of ["claude-opus-5-6", "claude-opus-5-5", "claude-fable-5-1", "claude-haiku-5-5"] as const) {
+      switched.tiers = { standard: other };
+      expect(surveyModel("anthropic").model, other).toBe(SONNET);
+    }
   });
 
   it("is picked by that one rule in every survey job", () => {

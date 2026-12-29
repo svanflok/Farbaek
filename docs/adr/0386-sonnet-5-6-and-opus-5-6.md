@@ -2,7 +2,7 @@
 
 - **Status:** accepted (stage 373, 2026-12-28)
 - **Changes:** ADR 0377 (what Farbaek chooses was Claude Sonnet 5.5, and the Opus a person can pick was Opus 5.5), ADR 0376 (Survey Studio asked Sonnet 5.5) and ADR 0372 (why a request Claude won't take is refused has one more reason).
-- **Doesn't change:** the rules themselves. Farbaek still asks one Sonnet for everything it chooses, and every survey job still asks that one. Whether field sketches move to Opus 5.6 is a decision of its own, to be made from measurements.
+- **Doesn't change:** the rules themselves. Farbaek still asks one Sonnet for everything it chooses, and every survey job still asks that one.
 
 ## Context
 
@@ -13,6 +13,10 @@ The owner asked for Opus 5.6 in Farbaek (2026-12-28), and the same day, while th
 - **Sonnet 5.6 takes Sonnet 5.5's place** as the fast and the standard tier: everything Farbaek chooses by itself in Chat and Build, and every survey job.
 - **Opus 5.6 takes Opus 5.5's place** as the strong tier: a person's own pick in Chat, from Pro up and in the trial. `AUTO_CEILING` still keeps Opus and Fable out of Farbaek's own reach. No plan, price or allowance changed.
 - **The 5.5 models stay in the names, the price list and the registry, with no role,** so older answers and usage keep their name and price.
+
+### Survey Studio never asks Opus
+
+A plan to let Opus 5.6 read field sketches was dropped by the owner (2026-12-29): "Use Sonnet 5.6 in Surveyor Studio and remove Opus 5.6 from the same location." No survey job asked it. The one way it could have come in was a switch of the standard tier in Office Space, which Survey Studio follows, so it now follows one only to another Sonnet.
 
 ### What asking Sonnet 5.6 needs
 
